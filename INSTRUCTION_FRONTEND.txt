@@ -1,0 +1,102 @@
+SourceLoop 前端优化任务说明（给同事及其 AI）
+
+一、项目是什么
+
+SourceLoop 是一个本地运行的引文核查原型。用户粘贴一段带来源链接的 AI 回答，后台读取来源、提取最多 3 条主张，让 A/B/C 三个审查角色分别初审；存在分歧或关键疑问时进行交叉复核；最后三方匿名互评对方的证据链，并逐条主张显示选择结果或保留未决。页面应让人看清“主张 → 来源 → 三方判断 → 复核 → 互评分 → 最终结果”，而不是只突出一个看似确定的结论。
+
+这是英文界面的课堂/研究原型，当前不是生产服务。A/B/C 是三个独立调用和审查角色；如果配置了相同的模型 ID，不要在界面上称它们是三个不同模型。互评分是原型规则，不是真实概率。合成示例必须一直显著标明是演示数据。
+
+二、获取私有仓库
+
+仓库：https://github.com/1518248019-cmd/sourceloop
+
+先请仓库所有者给你的 GitHub 账号授予该私有仓库的访问权限，并在自己的电脑上登录 GitHub。不要索要仓库所有者的密码或访问令牌。
+
+方式 A：安装 Git，在终端运行：
+
+    git clone https://github.com/1518248019-cmd/sourceloop.git
+    cd sourceloop
+
+方式 B：登录 GitHub，打开上述仓库，使用 Code → Download ZIP，解压后进入包含 app.py 的文件夹。ZIP 方式适合预览；准备提交改动时建议使用 Git 克隆。
+
+拉取后先读 README.md。项目要求 Python 3.11 或更新版本。Windows PowerShell 启动步骤：
+
+    py -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    Copy-Item .env.example .env
+    .\.venv\Scripts\python.exe app.py
+
+macOS / Linux 将对应命令改为 python3 -m venv .venv、.venv/bin/python -m pip install -r requirements.txt、cp .env.example .env 和 .venv/bin/python app.py。
+
+浏览器访问 http://127.0.0.1:8000 。必须通过 Python 服务访问，不要直接双击 HTML。没有 API Key 时，点击“View illustrative example”仍可查看完整的合成结果页面。
+
+三、配置另行提供的 API Key
+
+我会通过单独渠道给你一把用于本地测试的 API Key。你收到后，仅在你自己的电脑上打开项目根目录的 .env，把密钥填到 API_KEY= 后面；不要把真实密钥粘贴到 AI 对话、代码、截图、录屏或 GitHub。不要修改或提交 .env.example 来存密钥。项目的 .gitignore 已排除 .env，但提交前仍要检查 git status 和 git diff --cached。
+
+如果给你的是 DeepSeek Key，可在 .env 中配置以下字段（把占位文字换成真实密钥，以下文本本身不包含密钥）：
+
+    API_BASE_URL=https://api.deepseek.com
+    API_KEY=在本机填入收到的密钥
+    A_MODEL=deepseek-flash
+    B_MODEL=deepseek-flash
+    C_MODEL=deepseek-flash
+
+这组模型 ID 用于当前项目已验证的本地配置；实际可用模型与权限以你收到密钥时的提供方信息为准。如果给的是其他兼容 Chat Completions 的服务密钥，应使用该服务的 HTTPS API_BASE_URL 和确切的模型 ID。三个角色也可以分别配置 A_API_BASE_URL/A_API_KEY、B_API_BASE_URL/B_API_KEY、C_API_BASE_URL/C_API_KEY；详见 README.md 和 .env.example。不同密钥本身不代表不同模型。
+
+修改 .env 后重启 app.py。打开首页，确认显示“Live API configured”。先用“View illustrative example”检查布局，再用“Load live input example”与“Check sources & claims”跑一次真实流程；真实请求会消耗额度，且会把输入与抓取的来源片段发给配置的模型服务。不要把请求的原文或含敏感内容的结果上传到仓库。
+
+四、需要优化的前端
+
+主要修改：
+
+    templates/index.html    页面结构、CSS、响应式布局、可访问性文本
+    templates/app.js        页面状态、进度、结果渲染、交互与下载
+
+按需修改：
+
+    templates/ 下新增的本地图片、图标或样式文件（需确保 app.py 能正确提供这些文件）
+    README.md               如果页面操作或文件结构发生变化，更新说明
+
+优先保持 app.py、模型提示词、评分规则、API 格式和 examples/ 中的数据不变。若确实需要改后端才能实现界面，请先说明原因和影响，并补上验证；不要悄悄修改核查逻辑。
+
+现有前端没有构建工具，也不依赖外部 CDN。首页由 GET / 返回，JavaScript 由 GET /app.js 返回。使用的接口包括 GET /api/config、GET /api/example、GET /api/offline-example，以及 POST /api/check。后者需发送 JSON {"text":"..."} 和请求头 X-SourceLoop: 1，响应是逐行 JSON 事件流，包含 progress、heartbeat、result 或 error；不要把整段响应当成单个 JSON 对象解析。当前结果 schema_version 为 2。先读 templates/app.js，再改变渲染结构。
+
+五、期望的优化方向
+
+1. 建立清楚的视觉层级：输入区、运行进度、逐条主张、证据链、三方审查、互评分与最终选择都能快速定位。让用户先读懂结论的依据，再展开细节。
+2. 使“选中证据链”“三方结论一致但没有链胜出”“仍有分歧而未决”有明显且准确的不同呈现。不要把得分显示成正确率、置信概率或真实性分数。
+3. 对每条主张直观展示 A/B/C 各自的初审、触发时的交叉复核，以及每个模型给另外两份证据链的四项评分。保留具体引文、来源链接、限制、警告和评分理由的可查阅性。
+4. 清晰区分“合成示例”和“真实 API 结果”，并显示加载中、阶段进度、失败、取消、空结果和未配置 API 等状态。不要用假进度或伪造模型输出。
+5. 做好桌面与手机布局、长文本换行、键盘操作、焦点样式、颜色对比、语义标签和屏幕阅读器提示。交互应简洁，避免层层折叠导致关键信息被藏起来。
+6. 可以重做排版、色彩和组件；优先做到专业、可信、易读。请基于真实内容设计，不要只做静态首页图或把现有报告字段删掉。不要在浏览器端放入 API Key。
+
+六、验收与交付
+
+请至少验证：
+
+    - 不配置 Key 时，合成示例可完整打开，且始终有清晰的合成标签。
+    - 配置 Key 后，真实请求可以完成，进度、结果、错误及“Stop waiting”可正常显示。
+    - 每条主张仍能查看三方初审、条件性交叉复核、同伴评分、证据链、来源和最终选择理由。
+    - “Download JSON”下载有效文件；原始来源文本、模型输出中的 HTML 不应作为可执行代码插入页面。
+    - 桌面和手机宽度没有横向溢出，长链接和长引文可读。
+
+可运行：
+
+    .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+    .\.venv\Scripts\python.exe -m pytest -q
+    node --check templates/app.js
+
+Windows 上方为示例；macOS / Linux 改用 .venv/bin/python。Python 测试使用模拟服务，不消耗 API 额度。前端还需在浏览器里人工走一遍合成示例和至少一次真实请求。
+
+请在自己的分支上提交改动，并向 main 提交 Pull Request，附上改动说明、桌面/手机截图和验证结果。不要提交 .env、API Key、.venv、runs/、下载的真实结果或个人数据。提交前检查 git status、git diff --cached，并搜索暂存内容是否含密钥。若你没有推送权限，把补丁或分支交给仓库所有者，不要共享登录凭据。
+
+七、可直接复制给你的 AI 的任务提示词
+
+你现在是 SourceLoop 项目的前端开发者。请先完整阅读仓库根目录的 README.md、本文件、templates/index.html、templates/app.js、app.py 中的路由和响应结构，以及 examples/offline_result.json。然后在现有项目上实际修改和验证前端，不要只给设计建议或一张静态图。
+
+目标：让这个“逐条主张的证据评审”工具更易理解、更专业、更适合桌面和手机使用。重点设计输入、真实阶段进度、三方独立初审、交叉复核、对彼此证据链的匿名打分、逐条主张的选择或未决结果。完整保留来源、引文、局限和评分理由。把合成示例和真实运行明显区分；不要把互评分解释成事实正确概率。
+
+主要编辑 templates/index.html 与 templates/app.js。保持现有后端接口、事件流、数据含义、评分规则和密钥处理。若有必要改 app.py 或新增静态资源，先解释原因，并保证路由可用。密钥只由人在本机 .env 配置；不要要求用户把密钥贴进 AI 对话，也不要把密钥写进前端或仓库。先用无密钥合成示例迭代界面，再用已配置的本地环境检查一次真实流程。完成后运行 Python 测试和 JavaScript 语法检查，检查手机宽度、长文本、键盘操作及浏览器错误。最后提交独立分支和 Pull Request，提供改动摘要、截图和验证结果。
+
+如果界面结构与现有字段有冲突，请以真实接口和数据语义为准；不要捏造结果，也不要删掉审计信息来换取视觉简洁。
