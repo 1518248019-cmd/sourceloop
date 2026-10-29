@@ -274,6 +274,27 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
 .calls tfoot td{font-weight:700;border-bottom:0}
 .fineprint{font-size:12.5px;color:var(--muted)}
 
+/* Desktop widget (?widget=1) */
+.widget-controls{display:flex;gap:2px}
+.icon-btn{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;border:1px solid transparent;background:none;color:var(--ink-2)}
+.icon-btn:hover{background:var(--hover)}
+.icon-btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.capture-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--sunken)}
+.capture-msg{flex-basis:100%;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.capture-msg:empty{display:none}
+.capture-msg.ok{color:var(--sup)}.capture-msg.warn{color:var(--warn)}.capture-msg.error{color:var(--err)}
+.capture-msg button{background:none;border:0;padding:0 2px;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.widget .appbar-in{height:52px;padding:0 10px}
+.widget .compose{padding:18px 14px 24px}
+.widget .compose h1{font-size:19px;letter-spacing:-.3px;text-align:left;margin-bottom:12px}
+.widget .lede{display:none}
+.widget .composer textarea{min-height:170px;padding:14px 16px}
+.widget .facts{justify-content:flex-start;margin-top:14px;font-size:12px}
+.widget .alt-entry{text-align:left;margin-top:14px;font-size:13px}
+.widget .demo-banner{top:52px}
+@media (max-width:640px){.widget #demoBtn{display:none}}
+
 /* Responsive */
 @media (max-width:1100px){.detail-cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){
@@ -323,6 +344,11 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
 <header class="appbar"><div class="appbar-in">
   <button class="brand" id="homeBtn" type="button" aria-label="SourceLoop — start a new check"><span class="logo" aria-hidden="true">S</span><b>SourceLoop</b><span class="brand-sub">Citation checker</span></button>
   <div class="appbar-actions">
+    <div id="widgetControls" class="widget-controls" hidden>
+      <button id="pinBtn" class="icon-btn" type="button" aria-pressed="true" title="Keep on top of other windows"><span class="sr-only">Keep on top</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/></svg></button>
+      <button id="expandBtn" class="icon-btn" type="button" aria-pressed="false" title="Larger window for reading reports"><span class="sr-only">Larger window</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      <button id="hideBtn" class="icon-btn" type="button" hidden><span class="sr-only">Hide widget</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    </div>
     <button id="demoBtn" class="btn btn-quiet btn-sm" type="button">Demo result</button>
     <button id="statusBtn" class="status-btn" type="button" aria-expanded="false" aria-controls="statusPanel"><span class="dot" aria-hidden="true"></span><span class="lbl" id="statusText">Connecting…</span><span class="sr-only" id="statusSr"></span></button>
     <div id="statusPanel" class="popover" role="dialog" aria-label="Model configuration" hidden></div>
@@ -334,6 +360,11 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
     <h1 id="composeTitle">Check an AI answer against its sources</h1>
     <p class="lede">Paste text with citation links. Three AI reviewers check each claim against the cited pages, then score each other’s evidence.</p>
     <div class="composer">
+      <div id="captureBar" class="capture-bar" hidden>
+        <button id="clipBtn" class="btn btn-outline btn-sm" type="button">Paste copied answer</button>
+        <button id="screenBtn" class="btn btn-outline btn-sm" type="button" hidden>Capture from screen</button>
+        <p id="captureMsg" class="capture-msg" role="status" aria-live="polite"></p>
+      </div>
       <label class="sr-only" for="input">Text to check, including source URLs</label>
       <textarea id="input" maxlength="12000" placeholder="Paste an AI-generated answer and its source links here…" aria-describedby="count linkHint"></textarea>
       <div id="links" class="links" aria-live="polite"></div>

@@ -463,7 +463,11 @@ async def local_guard(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+    script_src = "'self' 'unsafe-inline'"
+    if request.url.path == "/" and "widget" in request.query_params:
+        # The desktop widget's bridge (pywebview) builds its API stubs with new Function(); only widget.py loads this URL.
+        script_src += " 'unsafe-eval'"
+    response.headers["Content-Security-Policy"] = f"default-src 'self'; script-src {script_src}; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
     return response
 
 

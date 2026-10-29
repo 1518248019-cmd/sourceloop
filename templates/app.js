@@ -25,6 +25,7 @@ const OUTCOMES = {
 
 let cfg = null, busy = false, controller = null, lastResult = null, ctx = null, stageLog = [];
 let clockTimer = null, startedAt = 0, lastSignal = 0;
+let widgetAPI = null, widgetHint = ''; // set when running inside the desktop widget (widget.py)
 const claimView = {}; // claimId -> {role, phase}
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -57,6 +58,7 @@ function goHome() {
   showView('compose');
   updateInput();
   $('input').focus();
+  checkClipboard();
 }
 
 /* ---------- Compose ---------- */
@@ -140,6 +142,8 @@ function setBusy(value) {
   $('demoBtn').disabled = value;
   $('demoLink').disabled = value;
   $('sampleBtn').disabled = value;
+  $('clipBtn').disabled = value;
+  $('screenBtn').disabled = value;
   $('input').readOnly = value;
   $('workView').setAttribute('aria-busy', String(value));
   updateInput();
@@ -500,6 +504,69 @@ async function runCheck() {
     $('progressMsg').textContent = stopped ? 'Stopped.' : 'Did not finish.';
   } finally { controller = null; stopClock(); setBusy(false); }
 }
+
+/* ---------- Desktop widget ---------- */
+// widget.py loads this page with ?widget=1 and exposes clipboard/screen capture as window.pywebview.api.
+function captureMessage(kind, html) {
+  $('captureMsg').className = 'capture-msg ' + kind;
+  $('captureMsg').innerHTML = html;
+}
+function fillInput(payload, label) {
+  $('input').value = payload.text;
+  updateInput();
+  $('input').focus();
+  const note = [label, plural(payload.links, 'source link') + ' found', payload.truncated ? 'trimmed to 12,000 characters' : ''].filter(Boolean).join(' · ');
+  captureMessage(payload.links && !payload.warning ? 'ok' : 'warn', esc(note) + (payload.warning ? '. ' + esc(payload.warning) : ''));
+}
+async function pasteClipboard() {
+  if (!widgetAPI || busy) return;
+  const payload = await widgetAPI.read_clipboard(false);
+  if (!payload?.text) { captureMessage('warn', 'The clipboard has no text. Click Copy under the AI answer first.'); return; }
+  fillInput(payload, 'Pasted from clipboard');
+}
+async function captureScreen() {
+  if (!widgetAPI || busy) return;
+  captureMessage('', 'Drag around the answer. Press Space to pick a whole window, Esc to cancel.');
+  const result = await widgetAPI.capture_screen();
+  if (result?.error) captureMessage('error', esc(result.error));
+  else if (!result || result.cancelled) captureMessage('', esc(widgetHint));
+  else fillInput(result, 'Read from screen');
+}
+// Called when the widget is shown or focused: offer an answer copied since the last look.
+async function checkClipboard() {
+  if (!widgetAPI || busy || $('composeView').hidden) return;
+  const payload = await widgetAPI.read_clipboard(true);
+  if (!payload?.looks_like_answer || payload.text === $('input').value.trim()) return;
+  if (!$('input').value.trim()) { fillInput(payload, 'Filled from your clipboard'); return; }
+  captureMessage('', `New copied text (${esc(plural(payload.links, 'link'))}). <button type="button" id="useCopied">Use it instead</button>`);
+  $('useCopied').onclick = () => fillInput(payload, 'Pasted from clipboard');
+}
+async function startWidget() {
+  if (widgetAPI || !window.pywebview?.api?.status) return;
+  widgetAPI = window.pywebview.api;
+  const status = await widgetAPI.status();
+  widgetHint = `Click Copy under an AI answer${status.hotkey ? `, then press ${status.hotkey}` : ''}. Copied links are kept.`;
+  $('captureBar').hidden = false;
+  $('widgetControls').hidden = false;
+  $('screenBtn').hidden = !status.ocr;
+  $('hideBtn').hidden = !status.hotkey;
+  $('hideBtn').title = `Hide (${status.hotkey} brings it back)`;
+  $('pinBtn').setAttribute('aria-pressed', String(status.pinned));
+  captureMessage('', esc(widgetHint));
+  window.sourceloopShown = checkClipboard;
+  window.addEventListener('focus', checkClipboard);
+  checkClipboard();
+}
+if (new URLSearchParams(location.search).has('widget')) {
+  document.documentElement.classList.add('widget');
+  window.addEventListener('pywebviewready', startWidget);
+  startWidget();
+}
+$('clipBtn').onclick = pasteClipboard;
+$('screenBtn').onclick = captureScreen;
+$('hideBtn').onclick = () => widgetAPI?.hide();
+$('pinBtn').onclick = async () => $('pinBtn').setAttribute('aria-pressed', String(await widgetAPI.set_pinned($('pinBtn').getAttribute('aria-pressed') !== 'true')));
+$('expandBtn').onclick = async () => $('expandBtn').setAttribute('aria-pressed', String(await widgetAPI.set_expanded($('expandBtn').getAttribute('aria-pressed') !== 'true')));
 
 /* ---------- Start ---------- */
 resetSteps();

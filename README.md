@@ -28,6 +28,25 @@ cp .env.example .env
 
 关闭服务：在终端按 Ctrl+C。再次启动只需最后一条 Python 命令。8000 端口占用时在 .env 中把 PORT 改为 8001，再使用对应网址。
 
+## Desktop widget（桌面小窗）
+
+A small always-on-top window that floats over any app, whether you use AI in a browser or a desktop app such as ChatGPT or Claude. It runs the same checks and shows the same report. It reuses a server already running on HOST:PORT, otherwise it starts one itself.
+
+```bash
+.venv/bin/python -m pip install -r requirements-widget.txt
+.venv/bin/python widget.py
+```
+
+You can also double-click `start-widget.command` in Finder (it is already executable). Press **⌃⌥S** (Ctrl+Alt+S) to show or hide the widget. To change it, set e.g. `WIDGET_HOTKEY=cmd+shift+k` in `.env`. Closing the window quits it.
+
+Ways to get an answer in, with no chat-app API involved:
+
+- **Copy, then hotkey (best).** Click the Copy button under the AI answer, or select the text and press ⌘C. Then press ⌃⌥S. The widget fills itself with the new copied text when the box is empty, and otherwise offers it. Copied web HTML keeps citation links that are hidden behind source chips, written as `label (https://…)`.
+- **Capture from screen (macOS).** Drag a box around the answer, or press Space to pick a whole window. Apple's on-device Vision OCR reads it, and nothing is uploaded. Only links that are visible on screen can be read this way; links hidden behind citation buttons cannot, so prefer Copy when sources matter. This needs Screen Recording permission for the app that launched the widget, usually Terminal.
+- **Type or paste** into the box as before.
+
+The ⤢ button switches to a larger window for reading reports, and the pin button turns always-on-top off and on. The page at `/?widget=1` allows `'unsafe-eval'` in its CSP, because pywebview's JS bridge needs it. The normal page keeps the strict policy.
+
 ## 配置真实 API
 
 用文本编辑器打开 `.env`，填入 API_KEY 和三个模型名称，再重启 Python。密钥不要发到聊天、截图或 GitHub。无需把密钥填入网页。
@@ -94,6 +113,10 @@ Stop waiting 会中止浏览器请求，并触发后台取消；供应商已经�
 app.py                       后台、数据结构、提示词、API 调用和流程
  templates/index.html        页面与 CSS（无外部 CDN）
  templates/app.js            交互与报告展示
+widget.py                    桌面小窗（pywebview，全局快捷键）
+capture.py                   从剪贴板或屏幕 OCR 读取 AI 回答
+start-widget.command         macOS 双击启动小窗
+requirements-widget.txt      小窗依赖
  examples/demo_case.json     实时输入示例
  examples/offline_result.json 明确标注的合成结果
  examples/build_offline_fixture.py 合成示例生成脚本
