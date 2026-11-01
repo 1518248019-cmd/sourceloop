@@ -14,7 +14,9 @@ const VERDICTS = {
   contradicted:{label:'Contradicted', icon:'✕'}, insufficient_evidence:{label:'Insufficient evidence', icon:'○'},
   unresolved:{label:'Unresolved', icon:'?'},
 };
-const CRITERIA = [['relevance', 'Relevance'], ['inference', 'Inference'], ['scope', 'Scope'], ['counterevidence', 'Counter-evidence']];
+const VIA = {archive:'Read archived copy', pasted:'Pasted text'}; // how a retrieved source's text was obtained
+const MIN_PASTE = 50; // CheckInput.source_texts minimum in app.py
+const CRITERIA =[['relevance', 'Relevance'], ['inference', 'Inference'], ['scope', 'Scope'], ['counterevidence', 'Counter-evidence']];
 // Mirrors aggregate_scores() in app.py; used only to explain the server's decision.
 const RULE = {minPeer:8, minAverage:10, minLead:2};
 const OUTCOMES = {
@@ -116,7 +118,7 @@ function verdictRow(reviews, claimId) {
 function stagePreview(stage, data) {
   if (!data) return '';
   if (stage === 'extract' && data.claims) return `<ul>${data.claims.map(c => `<li><b>${esc(c.id)}</b> ${esc(c.text)}</li>`).join('')}</ul>`;
-  if (stage === 'sources' && data.sources) return `<ul>${data.sources.map(s => `<li><span class="src">${esc(s.id)}</span> ${s.status === 'retrieved' ? `<span class="st-ok">Read</span> ${esc(s.title)}${s.truncated ? ' · truncated' : ''}` : `<span class="st-bad">Unavailable</span> ${esc(s.error)}`}</li>`).join('')}</ul>`;
+  if (stage === 'sources' && data.sources) return `<ul>${data.sources.map(s => `<li><span class="src">${esc(s.id)}</span> ${s.status === 'retrieved' ? `<span class="st-ok">${VIA[s.via] || 'Read'}</span> ${esc(s.title)}${s.truncated ? ' · truncated' : ''}` : `<span class="st-bad">Unavailable</span> ${esc(s.error)}`}</li>`).join('')}</ul>`;
   const reviews = data.initial_reviews || data.revisions;
   if ((stage === 'review' || stage === 'cross') && reviews) {
     return `<ul>${(reviews.A?.assessments || []).map(a => `<li><b>${esc(a.claim_id)}</b> ${verdictRow(reviews, a.claim_id)}</li>`).join('')}</ul>`;
@@ -297,16 +299,39 @@ function sourcesHTML() {
     const citing = (lastResult.claims || []).filter(c => (c.source_ids || []).includes(source.id)).map(c => c.id);
     const ok = source.status === 'retrieved';
     const marked = source.text ? highlight(source.text, quotes) : null;
-    return `<article class="source" id="src-${esc(source.id)}" tabindex="-1"><div class="source-head"><span class="src">${esc(source.id)}</span><h3>${esc(source.title || 'Unreadable source')}</h3><span class="${ok ? 'st-ok' : 'st-bad'}">${ok ? '✓ Read' : '✕ Unavailable'}</span></div>
+    const copy = source.via === 'archive'
+      ? `<dt>Copy reviewed</dt><dd>Internet Archive snapshot from ${esc(new Date(source.archived_at).toLocaleDateString())} · <a href="${esc(safeURL(source.final_url))}" target="_blank" rel="noopener noreferrer">open snapshot</a><br><span class="muted">${esc(source.live_error)} It may differ from the current page.</span></dd>`
+      : source.via === 'pasted' ? '<dt>Copy reviewed</dt><dd>Text pasted by the user, not fetched from the link</dd>'
+      : source.final_url && source.final_url !== source.url ? `<dt>Redirected to</dt><dd><a href="${esc(safeURL(source.final_url))}" target="_blank" rel="noopener noreferrer">${esc(source.final_url)}</a></dd>` : '';
+    return `<article class="source" id="src-${esc(source.id)}" tabindex="-1"><div class="source-head"><span class="src">${esc(source.id)}</span><h3>${esc(source.title || 'Unreadable source')}</h3><span class="${ok ? 'st-ok' : 'st-bad'}">${ok ? '✓ ' + (VIA[source.via] || 'Read') : '✕ Unavailable'}</span></div>
       <dl class="kv"><dt>Link</dt><dd><a href="${esc(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">${esc(source.url)}</a></dd>
-        ${source.final_url && source.final_url !== source.url ? `<dt>Redirected to</dt><dd><a href="${esc(safeURL(source.final_url))}" target="_blank" rel="noopener noreferrer">${esc(source.final_url)}</a></dd>` : ''}
+        ${copy}
         <dt>Cited by</dt><dd>${citing.length ? citing.map(id => `<a href="#claim-${esc(id)}">${esc(id)}</a>`).join(', ') : '<span class="muted">No extracted claim</span>'}</dd>
         ${source.retrieved_at ? `<dt>Retrieved</dt><dd>${esc(new Date(source.retrieved_at).toLocaleString())}</dd>` : ''}
         ${ok ? `<dt>Text reviewed</dt><dd>${(source.text || '').length.toLocaleString()} characters${source.truncated ? ` · <b>truncated</b>${source.original_characters ? ' from ' + num(source.original_characters).toLocaleString() : ''}` : ''}</dd>` : ''}
         ${source.error ? `<dt>Problem</dt><dd>${esc(source.error)}</dd>` : ''}</dl>
       ${marked ? `<details class="more"><summary>Show retrieved text${marked.count ? ` · ${plural(marked.count, 'quoted passage')} highlighted` : ''}</summary><div class="source-text" tabindex="0" role="region" aria-label="Retrieved text of ${esc(source.id)}">${marked.html}</div></details>` : ''}
+      ${!ok && canRecheck() ? `<div class="paste-src"><label for="paste-${esc(source.id)}">Paste this page’s text to check it</label>
+        <p class="fineprint" id="paste-hint-${esc(source.id)}">Open the link in your browser, select all (⌘A), copy, and paste here. It will be marked as pasted, not fetched.</p>
+        <textarea id="paste-${esc(source.id)}" data-url="${esc(source.url)}" aria-describedby="paste-hint-${esc(source.id)}" maxlength="200000"></textarea></div>` : ''}
     </article>`;
-  }).join('') || '<div class="box"><p class="muted">No source links were found in the input.</p></div>';
+  }).join('') + (missingSources().length && canRecheck() ? `<div class="recheck-bar"><button id="recheckBtn" class="btn btn-primary" type="button">Re-check with pasted text</button>
+      <span class="fineprint">Runs the whole check again, about 7–10 model calls.</span><p id="recheckMsg" class="capture-msg error" role="alert"></p></div>` : '')
+    || '<div class="box"><p class="muted">No source links were found in the input.</p></div>';
+}
+// Pasting needs a live run to repeat; the demo result was never run.
+const canRecheck = () => lastResult?.mode === 'live' && cfg?.ready;
+const missingSources = () => (lastResult?.sources || []).filter(s => s.status !== 'retrieved');
+function recheck() {
+  const fresh = [...document.querySelectorAll('.paste-src textarea')].filter(box => box.value.trim());
+  const problem = !fresh.length ? 'Paste the text of at least one source first.'
+    : fresh.some(box => box.value.trim().length < MIN_PASTE) ? `Pasted text must be at least ${MIN_PASTE} characters.` : '';
+  if (problem) { $('recheckMsg').textContent = problem; return; }
+  // Keep text pasted in earlier rounds, so each re-check only asks for what is still missing.
+  const texts = Object.fromEntries((lastResult.sources || []).filter(s => s.via === 'pasted').map(s => [s.url, s.text]));
+  fresh.forEach(box => { texts[box.dataset.url] = box.value.trim(); });
+  $('input').value = lastResult.input;
+  runCheck(texts);
 }
 function detailsHTML() {
   const calls = lastResult.calls || [];
@@ -351,6 +376,7 @@ function render(result) {
       <div class="stat"><b>${read}/${ctx.sources.length}</b><span>Sources read</span></div>
     </div>
     ${(result.warnings || []).length ? `<div class="notes" role="note"><ul>${result.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+    ${missingSources().length && canRecheck() ? `<div class="notes paste-note" role="note"><p>${plural(missingSources().length, 'source')} could not be read, even from the Internet Archive. <button type="button" data-paste>Paste ${missingSources().length === 1 ? 'its' : 'their'} text</button> and re-check.</p></div>` : ''}
     <div class="tabs" role="tablist" aria-label="Report sections">
       <button type="button" class="tab" role="tab" id="tab-claims" aria-controls="panel-claims" aria-selected="true">Claims<span class="n">${claims.length}</span></button>
       <button type="button" class="tab" role="tab" id="tab-sources" aria-controls="panel-sources" aria-selected="false" tabindex="-1">Sources<span class="n">${ctx.sources.length}</span></button>
@@ -368,6 +394,11 @@ function render(result) {
     const link = document.createElement('a'); link.href = url; link.download = 'sourceloop-' + result.run_id + '.json'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  $('recheckBtn')?.addEventListener('click', recheck);
+  document.querySelector('[data-paste]')?.addEventListener('click', () => {
+    selectTab($('tab-sources'));
+    document.querySelector('.paste-src textarea')?.focus();
+  });
   $('reportTitle').focus({preventScroll:true});
 }
 
@@ -451,7 +482,7 @@ $('homeBtn').onclick = goHome;
 $('runBtn').onclick = () => runCheck();
 $('stopBtn').onclick = () => controller?.abort();
 
-async function runCheck() {
+async function runCheck(sourceTexts = {}) {
   if (busy) return;
   const input = $('input').value.trim();
   if (input.length < 10) return;
@@ -468,7 +499,7 @@ async function runCheck() {
   setBusy(true); startClock();
   controller = new AbortController(); let completed = false;
   try {
-    const response = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json', 'X-SourceLoop':'1'}, body:JSON.stringify({text:input}), signal:controller.signal});
+    const response = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json', 'X-SourceLoop':'1'}, body:JSON.stringify({text:input, source_texts:sourceTexts}), signal:controller.signal});
     if (!response.ok) {
       let message = `The server rejected the request (HTTP ${response.status}).`;
       try { message = detailMessage((await response.json()).detail) || message; } catch {}

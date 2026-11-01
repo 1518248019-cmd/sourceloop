@@ -99,6 +99,8 @@ Stop waiting 会中止浏览器请求，并触发后台取消；供应商已经�
 
 - 提取最多 3 条主张，保留输入中的原文。只关联输入里已有的来源编号，不允许模型添加待抓取链接。
 - 读取输入中前 5 个不同引用链接，每个只读取一次。最多下载 2 MB；提取正文后最多保留前 18,000 字符，截断会明确标注。
+- 网站拒绝自动访问（HTTP 401/403/429，例如 CDC、BLS）时，改读 Internet Archive（Wayback Machine）中最近的快照，报告会标明快照日期，并提示可能与当前页面不同。404 等失效链接不会改读存档，仍显示为不可用。
+- 存档也读不到时，报告的 Sources 标签页为该来源提供粘贴框：在浏览器打开链接，全选复制后粘贴，点击 Re-check with pasted text 重新核查（整次核查重跑，约 7–10 次模型调用）。粘贴文本标为“用户粘贴，非抓取”，引文同样对照粘贴文本核验。
 - A/B/C 看到相同的证据，第一轮互相看不到意见。任意两者结论不同，或任一模型标记关键疑问时，三者进入一次交叉复核。所有主张都会在返回格式中保留，重点复核争议项。
 - 复核后冻结三份证据链。每个模型匿名评分另外两份，不给自己打分。每份证据链按引文相关性、推理、范围和反证处理四项各得 0–4 分；页面展示两个同伴的明细与平均分。
 - 程序逐条主张选择证据链：两个同伴均至少给 8/16、平均至少 10/16，且领先第二名至少 2 分。没有明确胜出证据链时，若三者结论一致，显示这一共同判断但标明没有证据链赢家；若结论也不同，保留 Unresolved。分数是原型规则，不是经校准的真理概率，也不能保证被选中的解释正确。
@@ -129,7 +131,7 @@ requirements-dev.txt         测试依赖
 README.md                    本说明
 ```
 
-前端 API：GET /api/config、GET /api/example、GET /api/offline-example；POST /api/check 使用 JSON `{"text":"..."}`，请求头 `X-SourceLoop: 1`，返回逐行 JSON（progress、heartbeat、result 或 error）。结果含 schema_version 2、主张、来源正文、三方初审、复核、互评分、逐条选择结果、警告及调用用量。不要把逐行 JSON 作为单一 JSON 解析。
+前端 API：GET /api/config、GET /api/example、GET /api/offline-example；POST /api/check 使用 JSON `{"text":"...", "source_texts":{"<链接>":"<粘贴的正文>"}}`（source_texts 可选，最多 5 项，每项 50–200,000 字符），请求头 `X-SourceLoop: 1`，返回逐行 JSON（progress、heartbeat、result 或 error）。结果含 schema_version 2、主张、来源正文、三方初审、复核、互评分、逐条选择结果、警告及调用用量。不要把逐行 JSON 作为单一 JSON 解析。
 
 默认不在磁盘保存输入；结果暂留浏览器页面内。设置 `SAVE_RUNS=true` 后，真实结果保存到 `runs/`，包含输入和来源正文。该目录已被 Git 排除。下载的 JSON 同样可能包含这些内容，请自行管理。
 

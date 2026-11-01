@@ -88,10 +88,18 @@ def test_unavailable_source_rejected():
     assert a['verdict']=='insufficient_evidence'
 def test_duplicate_claim_rejected():
     with pytest.raises(sl.ModelFailure): sl.check_review(sl.Review(assessments=[assessment(),assessment()]),[claim()],[source()])
-@pytest.mark.parametrize('field,value',[('original_quote','Invented sentence'),('source_ids',['S999'])])
-def test_extraction_grounding(field,value):
-    c={**claim(),field:value}
+def test_extraction_grounding():
+    c={**claim(),'original_quote':'Invented sentence'}
     with pytest.raises(sl.ModelFailure): sl.validate_extraction(sl.Extraction(claims=[c]),TEXT,{'S1'})
+@pytest.mark.parametrize('ids,known,kept',[(['S999'],{'S1'},[]),(['S1','S2','S1'],{'S1'},['S1']),(['S1'],set(),[])])
+def test_unknown_source_ids_dropped(ids,known,kept):
+    warnings=[]
+    claims=sl.validate_extraction(sl.Extraction(claims=[{**claim(),'source_ids':ids}]),TEXT,known,warnings)
+    assert claims[0]['source_ids']==kept and len(warnings)==1 and 'C1' in warnings[0]
+def test_known_sources_add_no_warning():
+    warnings=[]
+    sl.validate_extraction(sl.Extraction(claims=[claim()]),TEXT,{'S1'},warnings)
+    assert warnings==[]
 @pytest.mark.parametrize('url',['http://127.0.0.1','http://169.254.169.254/latest/meta-data','http://[::1]/','file:///etc/passwd','https://example.org:8000','http://user:secret@example.org'])
 def test_private_and_invalid_urls_blocked(url):
     with pytest.raises(ValueError): run(sl.validate_public_url(url))
@@ -168,3 +176,63 @@ def test_html_extract_and_truncate(monkeypatch):
     s=run(sl.fetch_source('S1','https://example.org'))
     assert s['status']=='retrieved' and s['truncated']
     assert len(s['text'])==sl.MAX_SOURCE_CHARS and 'REMOVE_' not in s['text']
+@pytest.mark.parametrize('code,blocked',[(403,True),(429,True),(404,False)])
+def test_blocked_source_message(monkeypatch,code,blocked):
+    async def validate(url): pass
+    monkeypatch.setattr(sl,'validate_public_url',validate)
+    mock_transport(monkeypatch,lambda r:httpx.Response(code))
+    s=run(sl.fetch_source('S1','https://example.org'))
+    assert s['status']=='unavailable' and ('refused automated access' in s['error'])==blocked and str(code) in s['error']
+def test_prompt_defines_label_rules():
+    for text in ('partially_supported: the evidence supports the core claim','set needs_review to true','A date that conflicts','-> contradicted'):
+        assert text in sl.BASE_PROMPT
+PAGE='<html><title>Archived page</title><body><article>'+QUOTE+' '+('Context sentence. '*20)+'</article></body></html>'
+def archive_handler(snapshot=True,seen=None):
+    def handler(r):
+        if seen is not None: seen.append(str(r.url))
+        if r.url.host=='archive.org':
+            closest={'available':True,'status':'200','timestamp':'20261022092641','url':'x'} if snapshot else None
+            return httpx.Response(200,json={'archived_snapshots':{'closest':closest} if closest else {}})
+        if r.url.host=='web.archive.org':
+            assert '20261022092641id_/https://example.org/study' in str(r.url)
+            return httpx.Response(200,headers={'content-type':'text/html'},text=PAGE)
+        return httpx.Response(403)
+    return handler
+def test_blocked_source_uses_archive(monkeypatch):
+    async def validate(url): pass
+    monkeypatch.setattr(sl,'validate_public_url',validate)
+    mock_transport(monkeypatch,archive_handler())
+    s=run(sl.fetch_source('S1','https://example.org/study'))
+    assert s['status']=='retrieved' and s['via']=='archive' and s['url']=='https://example.org/study'
+    assert s['archived_at'].startswith('2026-10-22') and 'web.archive.org' in s['final_url'] and QUOTE in s['text']
+    assert '403' in s['live_error']
+def test_blocked_source_without_archive_copy(monkeypatch):
+    async def validate(url): pass
+    monkeypatch.setattr(sl,'validate_public_url',validate)
+    mock_transport(monkeypatch,archive_handler(snapshot=False))
+    s=run(sl.fetch_source('S1','https://example.org/study'))
+    assert s['status']=='unavailable' and 'No Internet Archive copy' in s['error']
+def test_broken_link_does_not_use_archive(monkeypatch):
+    async def validate(url): pass
+    monkeypatch.setattr(sl,'validate_public_url',validate)
+    seen=[]
+    mock_transport(monkeypatch,lambda r:(seen.append(str(r.url)),httpx.Response(404))[1])
+    assert run(sl.fetch_source('S1','https://example.org/study'))['error']=='Source returned HTTP 404.'
+    assert not any('archive.org' in u for u in seen)
+def test_pasted_source_replaces_fetch(monkeypatch,configured):
+    pipeline(monkeypatch,False)
+    async def no_fetch(*a): raise AssertionError('pasted sources must not be fetched')
+    monkeypatch.setattr(sl,'fetch_source',no_fetch)
+    async def emit(*e): pass
+    result=run(sl.run_check(TEXT,emit,{'https://example.org/study':'  '+QUOTE+'\n\n  Extra   text. ','https://other.example/x':QUOTE}))
+    s=result['sources'][0]
+    assert s['via']=='pasted' and s['status']=='retrieved' and s['text']==QUOTE+' Extra text.'
+    assert any('pasted by the user' in w for w in result['warnings'])
+    assert any('not among the checked sources' in w for w in result['warnings'])
+    assert result['final']['assessments'][0]['evidence'][0]['quote_verified']
+def test_source_texts_limits(configured):
+    c=TestClient(sl.app)
+    h={'X-SourceLoop':'1'}
+    assert c.post('/api/check',json={'text':TEXT,'source_texts':{'https://example.org/study':'too short'}},headers=h).status_code==422
+    many={f'https://example.org/{i}':QUOTE for i in range(6)}
+    assert c.post('/api/check',json={'text':TEXT,'source_texts':many},headers=h).status_code==422
