@@ -96,6 +96,13 @@ kbd{font:600 11px/1 var(--mono);padding:3px 5px;border-radius:4px;background:#ff
 .facts li:first-child:before{content:none}
 .alt-entry{text-align:center;margin-top:30px;font-size:14px;color:var(--muted)}
 .alt-entry button{background:none;border:0;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:4px}
+.search-choice{display:flex;align-items:flex-start;gap:10px;margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer}
+.search-choice input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.search-choice span{display:grid;gap:2px}.search-choice small{color:var(--muted);font-size:12px}
+.history-view{max-width:880px;margin:auto;padding:36px 24px 70px}.history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.history-head h1{font-size:clamp(26px,4vw,36px)}
+.history-list{display:grid;gap:14px;margin-top:22px}.history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 18px;padding:18px;border:1px solid var(--line);background:var(--surface);border-radius:14px}.history-item h2{font-size:16px;margin:4px 0 10px}.history-item small{color:var(--muted)}.history-item .history-meta{font-size:12px;color:var(--muted)}.history-item .history-input{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5;color:var(--ink-2);background:var(--sunken);border-radius:8px;padding:10px 12px}.history-item .history-output{display:grid;gap:6px;margin-top:12px}.history-item .history-output p{display:flex;align-items:flex-start;gap:8px;font-size:13px;overflow-wrap:anywhere}.history-item .history-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:120px}.history-item .history-actions a{white-space:nowrap}
+.export-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.mobile-nav{display:none}
 
 /* Work view */
 .work{max-width:1320px;margin:0 auto;padding:24px;display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
@@ -256,6 +263,12 @@ ul.limits li{margin:3px 0;overflow-wrap:anywhere}
 .st-ok{color:var(--sup);font-weight:650;font-size:12.5px}.st-bad{color:var(--con);font-weight:650;font-size:12.5px}
 .kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 12px;margin:10px 0 0;font-size:13px}
 .kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.paste-src{display:grid;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.paste-src label{font-size:13.5px;font-weight:600}
+.paste-src textarea{display:block;width:100%;min-height:110px;resize:vertical;border:1px solid var(--line-2);border-radius:8px;background:var(--sunken);padding:10px 12px;font-size:13.5px;line-height:1.5}
+.paste-src textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.recheck-bar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.paste-note button{background:none;border:0;padding:0;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 details.more{margin-top:12px}
 details.more>summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--accent);padding:4px 0}
 .source-text{max-height:380px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--sunken);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-family:var(--serif);font-size:14px;line-height:1.65;margin-top:8px}
@@ -274,6 +287,28 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
 .calls tfoot td{font-weight:700;border-bottom:0}
 .fineprint{font-size:12.5px;color:var(--muted)}
 
+/* Desktop widget (?widget=1) */
+.widget-controls{display:flex;gap:2px}
+.icon-btn{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;border:1px solid transparent;background:none;color:var(--ink-2)}
+.icon-btn:hover{background:var(--hover)}
+.icon-btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.capture-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--sunken)}
+.capture-msg{flex-basis:100%;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.capture-msg:empty{display:none}
+.capture-msg.ok{color:var(--sup)}.capture-msg.warn{color:var(--warn)}.capture-msg.error{color:var(--err)}
+.capture-msg button{background:none;border:0;padding:0 2px;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.widget .appbar-in{height:52px;padding:0 10px}
+.widget .compose{padding:18px 14px 24px}
+.widget .compose h1{font-size:19px;letter-spacing:-.3px;text-align:left;margin-bottom:12px}
+.widget .lede{display:none}
+.widget .composer textarea{min-height:170px;padding:14px 16px}
+.widget .facts{justify-content:flex-start;margin-top:14px;font-size:12px}
+.widget .alt-entry{text-align:left;margin-top:14px;font-size:13px}
+.widget .demo-banner{top:52px}
+.widget .mobile-nav{display:none}.widget body{padding-bottom:0}
+@media (max-width:640px){.widget #demoBtn{display:none}}
+
 /* Responsive */
 @media (max-width:1100px){.detail-cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){
@@ -290,7 +325,9 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:640px){
-  .appbar-in{padding:0 12px;gap:6px}
+  body{padding-bottom:68px}.mobile-nav{position:fixed;z-index:30;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -8px 24px #0000000a}
+  .mobile-nav button{min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:13px;font-weight:700}.mobile-nav button[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
+  .appbar-in{padding:0 12px;gap:6px}.appbar #historyBtn{display:none}
   .brand .brand-sub{display:none}
   .status-btn .lbl{display:none}
   .compose{padding:28px 16px 40px}
@@ -300,6 +337,8 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
   .composer-bar{padding:10px 12px;flex-wrap:wrap}
   .composer-bar .btn-primary{flex:1}
   .composer-bar kbd{display:none}
+  .history-view{padding:24px 16px 64px}.history-item{grid-template-columns:1fr}.history-item .history-output p{display:grid;grid-template-columns:auto 1fr;gap:3px 8px}.history-item .history-output p>span:last-child{grid-column:1/-1}.history-item .history-actions{flex-direction:row;flex-wrap:wrap}.history-item .history-actions .btn{flex:1}.export-actions{width:100%;justify-content:stretch}.export-actions .btn{flex:1}
+  .report-head{align-items:flex-start;gap:14px}.report-head .export-actions{justify-content:flex-start}
   .claim-head,.claim-sec{padding-left:14px;padding-right:14px}
   .outcome{margin:0 14px}
   .claim-text{font-size:18px}
@@ -316,6 +355,12 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
   .kv dt{margin-top:6px}
   .demo-banner{position:static}
 }
+@media print{
+  .appbar,.rail,.compose,.history-view,.export-actions,.tabs,.demo-banner,.skip,.mobile-nav{display:none!important}
+  body{background:#fff;color:#111}.work{display:block!important;padding:0!important}.report{display:block!important;max-width:none!important}
+  .tabpanel[hidden]{display:block!important}.claim,.source,.box{break-inside:avoid;box-shadow:none}
+  .fineprint{color:#444}
+}
 </style>
 </head>
 <body>
@@ -323,7 +368,13 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
 <header class="appbar"><div class="appbar-in">
   <button class="brand" id="homeBtn" type="button" aria-label="SourceLoop — start a new check"><span class="logo" aria-hidden="true">S</span><b>SourceLoop</b><span class="brand-sub">Citation checker</span></button>
   <div class="appbar-actions">
+    <div id="widgetControls" class="widget-controls" hidden>
+      <button id="pinBtn" class="icon-btn" type="button" aria-pressed="true" title="Keep on top of other windows"><span class="sr-only">Keep on top</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/></svg></button>
+      <button id="expandBtn" class="icon-btn" type="button" aria-pressed="false" title="Larger window for reading reports"><span class="sr-only">Larger window</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      <button id="hideBtn" class="icon-btn" type="button" hidden><span class="sr-only">Hide widget</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+    </div>
     <button id="demoBtn" class="btn btn-quiet btn-sm" type="button">Demo result</button>
+    <button id="historyBtn" class="btn btn-quiet btn-sm" type="button">History</button>
     <button id="statusBtn" class="status-btn" type="button" aria-expanded="false" aria-controls="statusPanel"><span class="dot" aria-hidden="true"></span><span class="lbl" id="statusText">Connecting…</span><span class="sr-only" id="statusSr"></span></button>
     <div id="statusPanel" class="popover" role="dialog" aria-label="Model configuration" hidden></div>
   </div>
@@ -332,8 +383,13 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
 <main id="main" tabindex="-1">
   <section id="composeView" class="compose" aria-labelledby="composeTitle">
     <h1 id="composeTitle">Check an AI answer against its sources</h1>
-    <p class="lede">Paste text with citation links. Three AI reviewers check each claim against the cited pages, then score each other’s evidence.</p>
+    <p class="lede">Paste an answer with or without source links. Three AI reviewers check each claim and score each other’s evidence.</p>
     <div class="composer">
+      <div id="captureBar" class="capture-bar" hidden>
+        <button id="clipBtn" class="btn btn-outline btn-sm" type="button">Paste copied answer</button>
+        <button id="screenBtn" class="btn btn-outline btn-sm" type="button" hidden>Capture from screen</button>
+        <p id="captureMsg" class="capture-msg" role="status" aria-live="polite"></p>
+      </div>
       <label class="sr-only" for="input">Text to check, including source URLs</label>
       <textarea id="input" maxlength="12000" placeholder="Paste an AI-generated answer and its source links here…" aria-describedby="count linkHint"></textarea>
       <div id="links" class="links" aria-live="polite"></div>
@@ -343,11 +399,18 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
         <button id="runBtn" class="btn btn-primary" type="button" disabled>Check claims <kbd aria-hidden="true">⌘↵</kbd></button>
       </div>
     </div>
+    <label class="search-choice"><input id="searchEnabled" type="checkbox"><span><b>Find sources when no links are provided</b><small>Optional for each check · uses DeepSeek Search</small></span></label>
     <div id="composeMsg" class="compose-msg" role="status" hidden></div>
     <ul class="facts" id="linkHint">
       <li>Up to 3 claims</li><li>First 5 links are read</li><li>About 7–10 model calls per check</li>
     </ul>
     <p class="alt-entry">No API key yet? <button id="demoLink" type="button">See a demo result</button> made from invented data.</p>
+  </section>
+
+  <section id="historyView" class="history-view" hidden aria-labelledby="historyTitle">
+    <div class="history-head"><h1 id="historyTitle">Check history</h1><div class="export-actions"><button id="historyHomeBtn" class="btn btn-outline btn-sm" type="button">New check</button><button id="clearHistoryBtn" class="btn btn-danger btn-sm" type="button">Clear history</button></div></div>
+    <p class="muted">Your completed checks, with the original input and each claim’s result. Open a report for the full evidence and reviewer details.</p>
+    <p id="historyMsg" role="status" class="fineprint"></p><div id="historyList" class="history-list"></div>
   </section>
 
   <section id="workView" class="work" hidden>
@@ -378,6 +441,7 @@ table.calls{width:100%;border-collapse:collapse;font-size:12.5px;min-width:620px
     </div>
   </section>
 </main>
+<nav class="mobile-nav" aria-label="Mobile navigation"><button id="mobileCheck" type="button" aria-current="page">New check</button><button id="mobileHistory" type="button">History</button><button id="mobileReport" type="button" disabled>Report</button></nav>
 <script src="/app.js" defer></script>
 </body>
 </html>

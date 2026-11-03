@@ -14,7 +14,9 @@ const VERDICTS = {
   contradicted:{label:'Contradicted', icon:'✕'}, insufficient_evidence:{label:'Insufficient evidence', icon:'○'},
   unresolved:{label:'Unresolved', icon:'?'},
 };
-const CRITERIA = [['relevance', 'Relevance'], ['inference', 'Inference'], ['scope', 'Scope'], ['counterevidence', 'Counter-evidence']];
+const VIA = {archive:'Read archived copy', pasted:'Pasted text', search:'Found by search'}; // how a retrieved source's text was obtained
+const MIN_PASTE = 50; // CheckInput.source_texts minimum in app.py
+const CRITERIA =[['relevance', 'Relevance'], ['inference', 'Inference'], ['scope', 'Scope'], ['counterevidence', 'Counter-evidence']];
 // Mirrors aggregate_scores() in app.py; used only to explain the server's decision.
 const RULE = {minPeer:8, minAverage:10, minLead:2};
 const OUTCOMES = {
@@ -25,6 +27,7 @@ const OUTCOMES = {
 
 let cfg = null, busy = false, controller = null, lastResult = null, ctx = null, stageLog = [];
 let clockTimer = null, startedAt = 0, lastSignal = 0;
+let widgetAPI = null, widgetHint = ''; // set when running inside the desktop widget (widget.py)
 const claimView = {}; // claimId -> {role, phase}
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -50,6 +53,10 @@ function badge(verdict, extra = '') {
 function showView(name) {
   $('composeView').hidden = name !== 'compose';
   $('workView').hidden = name !== 'work';
+  $('historyView').hidden = name !== 'history';
+  for (const [view, id] of [['compose','mobileCheck'],['history','mobileHistory'],['work','mobileReport']]) {
+    if (view === name) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
+  }
   scrollTo(0, 0);
 }
 function goHome() {
@@ -57,6 +64,7 @@ function goHome() {
   showView('compose');
   updateInput();
   $('input').focus();
+  checkClipboard();
 }
 
 /* ---------- Compose ---------- */
@@ -114,7 +122,7 @@ function verdictRow(reviews, claimId) {
 function stagePreview(stage, data) {
   if (!data) return '';
   if (stage === 'extract' && data.claims) return `<ul>${data.claims.map(c => `<li><b>${esc(c.id)}</b> ${esc(c.text)}</li>`).join('')}</ul>`;
-  if (stage === 'sources' && data.sources) return `<ul>${data.sources.map(s => `<li><span class="src">${esc(s.id)}</span> ${s.status === 'retrieved' ? `<span class="st-ok">Read</span> ${esc(s.title)}${s.truncated ? ' · truncated' : ''}` : `<span class="st-bad">Unavailable</span> ${esc(s.error)}`}</li>`).join('')}</ul>`;
+  if (stage === 'sources' && data.sources) return `<ul>${data.sources.map(s => `<li><span class="src">${esc(s.id)}</span> ${s.status === 'retrieved' ? `<span class="st-ok">${VIA[s.via] || 'Read'}</span> ${esc(s.title)}${s.truncated ? ' · truncated' : ''}` : `<span class="st-bad">Unavailable</span> ${esc(s.error)}`}</li>`).join('')}</ul>`;
   const reviews = data.initial_reviews || data.revisions;
   if ((stage === 'review' || stage === 'cross') && reviews) {
     return `<ul>${(reviews.A?.assessments || []).map(a => `<li><b>${esc(a.claim_id)}</b> ${verdictRow(reviews, a.claim_id)}</li>`).join('')}</ul>`;
@@ -140,6 +148,8 @@ function setBusy(value) {
   $('demoBtn').disabled = value;
   $('demoLink').disabled = value;
   $('sampleBtn').disabled = value;
+  $('clipBtn').disabled = value;
+  $('screenBtn').disabled = value;
   $('input').readOnly = value;
   $('workView').setAttribute('aria-busy', String(value));
   updateInput();
@@ -293,16 +303,39 @@ function sourcesHTML() {
     const citing = (lastResult.claims || []).filter(c => (c.source_ids || []).includes(source.id)).map(c => c.id);
     const ok = source.status === 'retrieved';
     const marked = source.text ? highlight(source.text, quotes) : null;
-    return `<article class="source" id="src-${esc(source.id)}" tabindex="-1"><div class="source-head"><span class="src">${esc(source.id)}</span><h3>${esc(source.title || 'Unreadable source')}</h3><span class="${ok ? 'st-ok' : 'st-bad'}">${ok ? '✓ Read' : '✕ Unavailable'}</span></div>
+    const copy = source.via === 'archive'
+      ? `<dt>Copy reviewed</dt><dd>Internet Archive snapshot from ${esc(new Date(source.archived_at).toLocaleDateString())} · <a href="${esc(safeURL(source.final_url))}" target="_blank" rel="noopener noreferrer">open snapshot</a><br><span class="muted">${esc(source.live_error)} It may differ from the current page.</span></dd>`
+      : source.via === 'pasted' ? '<dt>Copy reviewed</dt><dd>Text pasted by the user, not fetched from the link</dd>'
+      : source.final_url && source.final_url !== source.url ? `<dt>Redirected to</dt><dd><a href="${esc(safeURL(source.final_url))}" target="_blank" rel="noopener noreferrer">${esc(source.final_url)}</a></dd>` : '';
+    return `<article class="source" id="src-${esc(source.id)}" tabindex="-1"><div class="source-head"><span class="src">${esc(source.id)}</span><h3>${esc(source.title || 'Unreadable source')}</h3><span class="${ok ? 'st-ok' : 'st-bad'}">${ok ? '✓ ' + (VIA[source.via] || 'Read') : '✕ Unavailable'}</span></div>
       <dl class="kv"><dt>Link</dt><dd><a href="${esc(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">${esc(source.url)}</a></dd>
-        ${source.final_url && source.final_url !== source.url ? `<dt>Redirected to</dt><dd><a href="${esc(safeURL(source.final_url))}" target="_blank" rel="noopener noreferrer">${esc(source.final_url)}</a></dd>` : ''}
+        ${copy}
         <dt>Cited by</dt><dd>${citing.length ? citing.map(id => `<a href="#claim-${esc(id)}">${esc(id)}</a>`).join(', ') : '<span class="muted">No extracted claim</span>'}</dd>
         ${source.retrieved_at ? `<dt>Retrieved</dt><dd>${esc(new Date(source.retrieved_at).toLocaleString())}</dd>` : ''}
         ${ok ? `<dt>Text reviewed</dt><dd>${(source.text || '').length.toLocaleString()} characters${source.truncated ? ` · <b>truncated</b>${source.original_characters ? ' from ' + num(source.original_characters).toLocaleString() : ''}` : ''}</dd>` : ''}
         ${source.error ? `<dt>Problem</dt><dd>${esc(source.error)}</dd>` : ''}</dl>
       ${marked ? `<details class="more"><summary>Show retrieved text${marked.count ? ` · ${plural(marked.count, 'quoted passage')} highlighted` : ''}</summary><div class="source-text" tabindex="0" role="region" aria-label="Retrieved text of ${esc(source.id)}">${marked.html}</div></details>` : ''}
+      ${!ok && canRecheck() ? `<div class="paste-src"><label for="paste-${esc(source.id)}">Paste this page’s text to check it</label>
+        <p class="fineprint" id="paste-hint-${esc(source.id)}">Open the link in your browser, select all (⌘A), copy, and paste here. It will be marked as pasted, not fetched.</p>
+        <textarea id="paste-${esc(source.id)}" data-url="${esc(source.url)}" aria-describedby="paste-hint-${esc(source.id)}" maxlength="200000"></textarea></div>` : ''}
     </article>`;
-  }).join('') || '<div class="box"><p class="muted">No source links were found in the input.</p></div>';
+  }).join('') + (missingSources().length && canRecheck() ? `<div class="recheck-bar"><button id="recheckBtn" class="btn btn-primary" type="button">Re-check with pasted text</button>
+      <span class="fineprint">Runs the whole check again, about 7–10 model calls.</span><p id="recheckMsg" class="capture-msg error" role="alert"></p></div>` : '')
+    || '<div class="box"><p class="muted">No source links were found in the input.</p></div>';
+}
+// Pasting needs a live run to repeat; the demo result was never run.
+const canRecheck = () => lastResult?.mode === 'live' && cfg?.ready;
+const missingSources = () => (lastResult?.sources || []).filter(s => s.status !== 'retrieved');
+function recheck() {
+  const fresh = [...document.querySelectorAll('.paste-src textarea')].filter(box => box.value.trim());
+  const problem = !fresh.length ? 'Paste the text of at least one source first.'
+    : fresh.some(box => box.value.trim().length < MIN_PASTE) ? `Pasted text must be at least ${MIN_PASTE} characters.` : '';
+  if (problem) { $('recheckMsg').textContent = problem; return; }
+  // Keep text pasted in earlier rounds, so each re-check only asks for what is still missing.
+  const texts = Object.fromEntries((lastResult.sources || []).filter(s => s.via === 'pasted').map(s => [s.url, s.text]));
+  fresh.forEach(box => { texts[box.dataset.url] = box.value.trim(); });
+  $('input').value = lastResult.input;
+  runCheck(texts);
 }
 function detailsHTML() {
   const calls = lastResult.calls || [];
@@ -323,6 +356,7 @@ function detailsHTML() {
 
 function render(result) {
   lastResult = result;
+  $('mobileReport').disabled = false;
   const synthetic = result.mode !== 'live';
   ctx = {sources:result.sources || [], roles:result.roles || cfg?.roles || [], synthetic};
   const claims = result.claims || [];
@@ -339,7 +373,7 @@ function render(result) {
   $('report').innerHTML = `
     ${synthetic ? '<div class="demo-banner" role="note"><b>DEMO</b><span>Invented source, reviews and scores to show the layout. No model or website was contacted.</span></div>' : ''}
     <div class="report-head"><div><h1 id="reportTitle" tabindex="-1">Report</h1><p class="report-meta">${meta.map(m => `<span>${m}</span>`).join('')}</p></div>
-      <button id="downloadBtn" class="btn btn-outline btn-sm" type="button">Download JSON</button></div>
+      <div class="export-actions"><button id="markdownBtn" class="btn btn-outline btn-sm" type="button">Download Markdown</button><button id="pdfBtn" class="btn btn-outline btn-sm" type="button">Download PDF</button></div></div>
     <div class="stats">
       <div class="stat s-sel"><b>${count('selected')}</b><span>Evidence chain selected</span></div>
       <div class="stat s-agr"><b>${count('consensus_without_winner')}</b><span>All agree, no chain selected</span></div>
@@ -347,6 +381,7 @@ function render(result) {
       <div class="stat"><b>${read}/${ctx.sources.length}</b><span>Sources read</span></div>
     </div>
     ${(result.warnings || []).length ? `<div class="notes" role="note"><ul>${result.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+    ${missingSources().length && canRecheck() ? `<div class="notes paste-note" role="note"><p>${plural(missingSources().length, 'source')} could not be read, even from the Internet Archive. <button type="button" data-paste>Paste ${missingSources().length === 1 ? 'its' : 'their'} text</button> and re-check.</p></div>` : ''}
     <div class="tabs" role="tablist" aria-label="Report sections">
       <button type="button" class="tab" role="tab" id="tab-claims" aria-controls="panel-claims" aria-selected="true">Claims<span class="n">${claims.length}</span></button>
       <button type="button" class="tab" role="tab" id="tab-sources" aria-controls="panel-sources" aria-selected="false" tabindex="-1">Sources<span class="n">${ctx.sources.length}</span></button>
@@ -359,11 +394,13 @@ function render(result) {
   $('claimNav').innerHTML = claims.map(c => `<li><a href="#claim-${esc(c.id)}"><span class="cid">${esc(c.id)}</span><span class="ctext">${esc(c.text)}</span><span class="cbadge">${badge(statusOf(c) === 'unresolved' ? 'unresolved' : find(result.final, c.id)?.verdict)}</span></a></li>`).join('');
   $('claimNavPanel').hidden = !claims.length;
   $('report').hidden = false;
-  $('downloadBtn').onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(lastResult, null, 2)], {type:'application/json'}));
-    const link = document.createElement('a'); link.href = url; link.download = 'sourceloop-' + result.run_id + '.json'; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  $('markdownBtn').onclick = () => exportResult('md');
+  $('pdfBtn').onclick = () => exportResult('pdf');
+  $('recheckBtn')?.addEventListener('click', recheck);
+  document.querySelector('[data-paste]')?.addEventListener('click', () => {
+    selectTab($('tab-sources'));
+    document.querySelector('.paste-src textarea')?.focus();
+  });
   $('reportTitle').focus({preventScroll:true});
 }
 
@@ -416,6 +453,80 @@ function toggleStatus(open = $('statusPanel').hidden) {
 $('statusBtn').onclick = () => toggleStatus();
 
 async function readJSON(url) { const response = await fetch(url); if (!response.ok) throw new Error('Could not load ' + url); return response.json(); }
+function downloadText(contents, extension, type) {
+  const url = URL.createObjectURL(new Blob([contents], {type}));
+  const link = document.createElement('a'); link.href = url; link.download = 'sourceloop-' + (lastResult?.run_id || 'report') + '.' + extension; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function exportResult(format) {
+  if (lastResult?.mode === 'live' && lastResult.history_saved !== false) {
+    try {
+      const response = await fetch(`/api/history/${encodeURIComponent(lastResult.run_id)}/export/${format}`);
+      if (response.ok) {
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a'); link.href = url; link.download = `sourceloop-${lastResult.run_id}.${format}`; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return;
+      }
+    } catch {}
+  }
+  if (format === 'md') downloadText(reportMarkdown(lastResult), 'md', 'text/markdown;charset=utf-8');
+  else window.print();
+}
+function reportMarkdown(result) {
+  const lines = ['# SourceLoop report', '', `Date: ${result.created_at || 'Demo'}`, `Search: ${result.search_enabled ? 'On' : 'Off'}`, '', '## Text checked', '', result.input || '', ''];
+  for (const claim of result.claims || []) {
+    const decision = find(result.final, claim.id);
+    lines.push(`## ${claim.id}: ${claim.text}`, '', `Verdict: ${verdictLabel(decision?.verdict)}`, '', decision?.reason || '', '');
+    if (decision?.evidence?.length) lines.push('### Evidence', '', ...decision.evidence.map(e => `- ${e.source_id}: “${e.quote}”`), '');
+    if (decision?.evidence_chain?.length) lines.push('### Evidence chain', '', ...decision.evidence_chain.map((step, i) => `${i + 1}. ${step}`), '');
+    if (decision?.limitations?.length) lines.push('### Limitations', '', ...decision.limitations.map(x => `- ${x}`), '');
+    for (const id of claim.source_ids || []) {
+      const source = (result.sources || []).find(s => s.id === id);
+      if (source) lines.push(`- ${id}: ${source.title || source.url} — ${source.url} (${source.via || 'live'})`);
+    }
+    lines.push('');
+  }
+  lines.push('## Notes', '', ...(result.warnings || []).map(w => `- ${w}`), '');
+  return lines.join('\n');
+}
+async function openHistory() {
+  if (busy) return;
+  showView('history'); $('historyMsg').textContent = 'Loading history…';
+  try {
+    const {items} = await readJSON('/api/history');
+    $('historyMsg').textContent = `${items.length} saved check${items.length === 1 ? '' : 's'}`;
+    $('historyList').innerHTML = items.length ? items.map(item => {
+      const id = encodeURIComponent(item.run_id);
+      return `<article class="history-item"><div><p class="history-meta">${esc(item.created_at ? new Date(item.created_at).toLocaleString() : '')} · ${item.claims} claims · Search ${item.search_enabled ? 'on' : 'off'}</p>
+        <h2>Original input</h2><p class="history-input">${esc(item.input || '')}</p>
+        <div class="history-output"><b>Results</b>${(item.outcomes || []).map(outcome => `<p><span class="mono">${esc(outcome.claim_id)}</span> ${badge(outcome.verdict)} <span>${esc(outcome.text)}</span></p>`).join('') || '<p>No claims recorded.</p>'}</div></div>
+        <div class="history-actions"><button class="btn btn-primary btn-sm" type="button" data-run="${esc(item.run_id)}">Open report</button>
+        <a class="btn btn-outline btn-sm" href="/api/history/${id}/export/pdf" download>Download PDF</a>
+        <a class="btn btn-outline btn-sm" href="/api/history/${id}/export/md" download>Download Markdown</a></div></article>`;
+    }).join('') : '<div class="box">No saved checks yet. Complete a check to see its input and results here.</div>';
+  } catch (error) { $('historyMsg').textContent = error.message; }
+}
+$('historyBtn').onclick = openHistory;
+$('mobileHistory').onclick = openHistory;
+$('mobileCheck').onclick = goHome;
+$('mobileReport').onclick = () => { if (lastResult && !busy) showView('work'); };
+$('historyHomeBtn').onclick = goHome;
+$('clearHistoryBtn').onclick = async () => {
+  if (!confirm('Delete all saved checks on this computer? This cannot be undone.')) return;
+  const response = await fetch('/api/history/clear', {method:'POST', headers:{'X-SourceLoop':'1'}});
+  if (!response.ok) { $('historyMsg').textContent = 'Could not clear history.'; return; }
+  await openHistory();
+};
+$('historyList').onclick = async event => {
+  const button = event.target.closest('[data-run]'); if (!button) return;
+  try {
+    const result = await readJSON('/api/history/' + button.dataset.run);
+    stageLog = []; stopClock(); showView('work'); resetSteps('idle'); $('clock').textContent = '';
+    $('progressMsg').textContent = 'Saved result'; $('errorBox').hidden = true; $('liveFeed').hidden = true;
+    $('inputPreview').textContent = result.input; render(result);
+  } catch (error) { $('historyMsg').textContent = error.message; }
+};
 function detailMessage(detail) {
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) return 'Input rejected: ' + detail.map(d => d.msg).filter(Boolean).join('; ');
@@ -447,11 +558,11 @@ $('homeBtn').onclick = goHome;
 $('runBtn').onclick = () => runCheck();
 $('stopBtn').onclick = () => controller?.abort();
 
-async function runCheck() {
+async function runCheck(sourceTexts = {}) {
   if (busy) return;
   const input = $('input').value.trim();
   if (input.length < 10) return;
-  stageLog = []; lastResult = null;
+  stageLog = []; lastResult = null; $('mobileReport').disabled = true;
   showView('work');
   resetSteps(); STAGES.forEach(s => setStage(s.key, 'pending'));
   $('errorBox').hidden = true; $('report').hidden = true; $('report').replaceChildren();
@@ -464,7 +575,7 @@ async function runCheck() {
   setBusy(true); startClock();
   controller = new AbortController(); let completed = false;
   try {
-    const response = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json', 'X-SourceLoop':'1'}, body:JSON.stringify({text:input}), signal:controller.signal});
+    const response = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json', 'X-SourceLoop':'1'}, body:JSON.stringify({text:input, source_texts:sourceTexts, search_enabled:$('searchEnabled').checked}), signal:controller.signal});
     if (!response.ok) {
       let message = `The server rejected the request (HTTP ${response.status}).`;
       try { message = detailMessage((await response.json()).detail) || message; } catch {}
@@ -501,6 +612,69 @@ async function runCheck() {
   } finally { controller = null; stopClock(); setBusy(false); }
 }
 
+/* ---------- Desktop widget ---------- */
+// widget.py loads this page with ?widget=1 and exposes clipboard/screen capture as window.pywebview.api.
+function captureMessage(kind, html) {
+  $('captureMsg').className = 'capture-msg ' + kind;
+  $('captureMsg').innerHTML = html;
+}
+function fillInput(payload, label) {
+  $('input').value = payload.text;
+  updateInput();
+  $('input').focus();
+  const note = [label, plural(payload.links, 'source link') + ' found', payload.truncated ? 'trimmed to 12,000 characters' : ''].filter(Boolean).join(' · ');
+  captureMessage(payload.links && !payload.warning ? 'ok' : 'warn', esc(note) + (payload.warning ? '. ' + esc(payload.warning) : ''));
+}
+async function pasteClipboard() {
+  if (!widgetAPI || busy) return;
+  const payload = await widgetAPI.read_clipboard(false);
+  if (!payload?.text) { captureMessage('warn', 'The clipboard has no text. Click Copy under the AI answer first.'); return; }
+  fillInput(payload, 'Pasted from clipboard');
+}
+async function captureScreen() {
+  if (!widgetAPI || busy) return;
+  captureMessage('', 'Drag around the answer. Press Space to pick a whole window, Esc to cancel.');
+  const result = await widgetAPI.capture_screen();
+  if (result?.error) captureMessage('error', esc(result.error));
+  else if (!result || result.cancelled) captureMessage('', esc(widgetHint));
+  else fillInput(result, 'Read from screen');
+}
+// Called when the widget is shown or focused: offer an answer copied since the last look.
+async function checkClipboard() {
+  if (!widgetAPI || busy || $('composeView').hidden) return;
+  const payload = await widgetAPI.read_clipboard(true);
+  if (!payload?.looks_like_answer || payload.text === $('input').value.trim()) return;
+  if (!$('input').value.trim()) { fillInput(payload, 'Filled from your clipboard'); return; }
+  captureMessage('', `New copied text (${esc(plural(payload.links, 'link'))}). <button type="button" id="useCopied">Use it instead</button>`);
+  $('useCopied').onclick = () => fillInput(payload, 'Pasted from clipboard');
+}
+async function startWidget() {
+  if (widgetAPI || !window.pywebview?.api?.status) return;
+  widgetAPI = window.pywebview.api;
+  const status = await widgetAPI.status();
+  widgetHint = `Click Copy under an AI answer${status.hotkey ? `, then press ${status.hotkey}` : ''}. Copied links are kept.`;
+  $('captureBar').hidden = false;
+  $('widgetControls').hidden = false;
+  $('screenBtn').hidden = !status.ocr;
+  $('hideBtn').hidden = !status.hotkey;
+  $('hideBtn').title = `Hide (${status.hotkey} brings it back)`;
+  $('pinBtn').setAttribute('aria-pressed', String(status.pinned));
+  captureMessage('', esc(widgetHint));
+  window.sourceloopShown = checkClipboard;
+  window.addEventListener('focus', checkClipboard);
+  checkClipboard();
+}
+if (new URLSearchParams(location.search).has('widget')) {
+  document.documentElement.classList.add('widget');
+  window.addEventListener('pywebviewready', startWidget);
+  startWidget();
+}
+$('clipBtn').onclick = pasteClipboard;
+$('screenBtn').onclick = captureScreen;
+$('hideBtn').onclick = () => widgetAPI?.hide();
+$('pinBtn').onclick = async () => $('pinBtn').setAttribute('aria-pressed', String(await widgetAPI.set_pinned($('pinBtn').getAttribute('aria-pressed') !== 'true')));
+$('expandBtn').onclick = async () => $('expandBtn').setAttribute('aria-pressed', String(await widgetAPI.set_expanded($('expandBtn').getAttribute('aria-pressed') !== 'true')));
+
 /* ---------- Start ---------- */
 resetSteps();
 updateInput();
@@ -515,9 +689,11 @@ readJSON('/api/config').then(config => {
     : 'Three different models are configured.';
   $('statusPanel').innerHTML = `<h2>${config.ready ? 'Live API configured' : 'Live API not configured'}</h2>
     ${config.roles.map(r => `<div class="model-row"><b>Reviewer ${esc(r.role)}</b><span class="mono">${esc(r.model)}</span></div>`).join('')}
-    <p>${esc(note)}${config.save_runs ? ' SAVE_RUNS is on: results, including your text, are saved to runs/.' : ''}</p>
+    <p>${esc(note)} ${config.save_runs ? 'History saving is on: completed results, including your text, are stored on this computer.' : 'History saving is off: completed results will not be stored.'}</p>
     <p>Keys stay on the local Python server and never reach this page.</p>`;
   if (!config.ready) composeMessage('warn', '<p><b>Live checks are not set up.</b> Add your API key to the <span class="mono">.env</span> file and restart the app. You can explore a demo result meanwhile.</p><button class="btn btn-outline btn-sm" type="button" data-demo>Open demo</button>');
+  $('searchEnabled').disabled = !config.search_available;
+  if (!config.search_available) $('searchEnabled').closest('label').querySelector('small').textContent = 'Requires a DeepSeek API key on this computer';
   $('composeMsg').querySelector('[data-demo]')?.addEventListener('click', openDemo);
   updateInput();
 }).catch(() => {
