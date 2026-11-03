@@ -14,7 +14,7 @@ const VERDICTS = {
   contradicted:{label:'Contradicted', icon:'✕'}, insufficient_evidence:{label:'Insufficient evidence', icon:'○'},
   unresolved:{label:'Unresolved', icon:'?'},
 };
-const VIA = {archive:'Read archived copy', pasted:'Pasted text'}; // how a retrieved source's text was obtained
+const VIA = {archive:'Read archived copy', pasted:'Pasted text', search:'Found by search'}; // how a retrieved source's text was obtained
 const MIN_PASTE = 50; // CheckInput.source_texts minimum in app.py
 const CRITERIA =[['relevance', 'Relevance'], ['inference', 'Inference'], ['scope', 'Scope'], ['counterevidence', 'Counter-evidence']];
 // Mirrors aggregate_scores() in app.py; used only to explain the server's decision.
@@ -53,6 +53,10 @@ function badge(verdict, extra = '') {
 function showView(name) {
   $('composeView').hidden = name !== 'compose';
   $('workView').hidden = name !== 'work';
+  $('historyView').hidden = name !== 'history';
+  for (const [view, id] of [['compose','mobileCheck'],['history','mobileHistory'],['work','mobileReport']]) {
+    if (view === name) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
+  }
   scrollTo(0, 0);
 }
 function goHome() {
@@ -352,6 +356,7 @@ function detailsHTML() {
 
 function render(result) {
   lastResult = result;
+  $('mobileReport').disabled = false;
   const synthetic = result.mode !== 'live';
   ctx = {sources:result.sources || [], roles:result.roles || cfg?.roles || [], synthetic};
   const claims = result.claims || [];
@@ -368,7 +373,7 @@ function render(result) {
   $('report').innerHTML = `
     ${synthetic ? '<div class="demo-banner" role="note"><b>DEMO</b><span>Invented source, reviews and scores to show the layout. No model or website was contacted.</span></div>' : ''}
     <div class="report-head"><div><h1 id="reportTitle" tabindex="-1">Report</h1><p class="report-meta">${meta.map(m => `<span>${m}</span>`).join('')}</p></div>
-      <button id="downloadBtn" class="btn btn-outline btn-sm" type="button">Download JSON</button></div>
+      <div class="export-actions"><button id="markdownBtn" class="btn btn-outline btn-sm" type="button">Download Markdown</button><button id="pdfBtn" class="btn btn-outline btn-sm" type="button">Download PDF</button></div></div>
     <div class="stats">
       <div class="stat s-sel"><b>${count('selected')}</b><span>Evidence chain selected</span></div>
       <div class="stat s-agr"><b>${count('consensus_without_winner')}</b><span>All agree, no chain selected</span></div>
@@ -389,11 +394,8 @@ function render(result) {
   $('claimNav').innerHTML = claims.map(c => `<li><a href="#claim-${esc(c.id)}"><span class="cid">${esc(c.id)}</span><span class="ctext">${esc(c.text)}</span><span class="cbadge">${badge(statusOf(c) === 'unresolved' ? 'unresolved' : find(result.final, c.id)?.verdict)}</span></a></li>`).join('');
   $('claimNavPanel').hidden = !claims.length;
   $('report').hidden = false;
-  $('downloadBtn').onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(lastResult, null, 2)], {type:'application/json'}));
-    const link = document.createElement('a'); link.href = url; link.download = 'sourceloop-' + result.run_id + '.json'; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  $('markdownBtn').onclick = () => exportResult('md');
+  $('pdfBtn').onclick = () => exportResult('pdf');
   $('recheckBtn')?.addEventListener('click', recheck);
   document.querySelector('[data-paste]')?.addEventListener('click', () => {
     selectTab($('tab-sources'));
@@ -451,6 +453,80 @@ function toggleStatus(open = $('statusPanel').hidden) {
 $('statusBtn').onclick = () => toggleStatus();
 
 async function readJSON(url) { const response = await fetch(url); if (!response.ok) throw new Error('Could not load ' + url); return response.json(); }
+function downloadText(contents, extension, type) {
+  const url = URL.createObjectURL(new Blob([contents], {type}));
+  const link = document.createElement('a'); link.href = url; link.download = 'sourceloop-' + (lastResult?.run_id || 'report') + '.' + extension; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function exportResult(format) {
+  if (lastResult?.mode === 'live' && lastResult.history_saved !== false) {
+    try {
+      const response = await fetch(`/api/history/${encodeURIComponent(lastResult.run_id)}/export/${format}`);
+      if (response.ok) {
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a'); link.href = url; link.download = `sourceloop-${lastResult.run_id}.${format}`; link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return;
+      }
+    } catch {}
+  }
+  if (format === 'md') downloadText(reportMarkdown(lastResult), 'md', 'text/markdown;charset=utf-8');
+  else window.print();
+}
+function reportMarkdown(result) {
+  const lines = ['# SourceLoop report', '', `Date: ${result.created_at || 'Demo'}`, `Search: ${result.search_enabled ? 'On' : 'Off'}`, '', '## Text checked', '', result.input || '', ''];
+  for (const claim of result.claims || []) {
+    const decision = find(result.final, claim.id);
+    lines.push(`## ${claim.id}: ${claim.text}`, '', `Verdict: ${verdictLabel(decision?.verdict)}`, '', decision?.reason || '', '');
+    if (decision?.evidence?.length) lines.push('### Evidence', '', ...decision.evidence.map(e => `- ${e.source_id}: “${e.quote}”`), '');
+    if (decision?.evidence_chain?.length) lines.push('### Evidence chain', '', ...decision.evidence_chain.map((step, i) => `${i + 1}. ${step}`), '');
+    if (decision?.limitations?.length) lines.push('### Limitations', '', ...decision.limitations.map(x => `- ${x}`), '');
+    for (const id of claim.source_ids || []) {
+      const source = (result.sources || []).find(s => s.id === id);
+      if (source) lines.push(`- ${id}: ${source.title || source.url} — ${source.url} (${source.via || 'live'})`);
+    }
+    lines.push('');
+  }
+  lines.push('## Notes', '', ...(result.warnings || []).map(w => `- ${w}`), '');
+  return lines.join('\n');
+}
+async function openHistory() {
+  if (busy) return;
+  showView('history'); $('historyMsg').textContent = 'Loading history…';
+  try {
+    const {items} = await readJSON('/api/history');
+    $('historyMsg').textContent = `${items.length} saved check${items.length === 1 ? '' : 's'}`;
+    $('historyList').innerHTML = items.length ? items.map(item => {
+      const id = encodeURIComponent(item.run_id);
+      return `<article class="history-item"><div><p class="history-meta">${esc(item.created_at ? new Date(item.created_at).toLocaleString() : '')} · ${item.claims} claims · Search ${item.search_enabled ? 'on' : 'off'}</p>
+        <h2>Original input</h2><p class="history-input">${esc(item.input || '')}</p>
+        <div class="history-output"><b>Results</b>${(item.outcomes || []).map(outcome => `<p><span class="mono">${esc(outcome.claim_id)}</span> ${badge(outcome.verdict)} <span>${esc(outcome.text)}</span></p>`).join('') || '<p>No claims recorded.</p>'}</div></div>
+        <div class="history-actions"><button class="btn btn-primary btn-sm" type="button" data-run="${esc(item.run_id)}">Open report</button>
+        <a class="btn btn-outline btn-sm" href="/api/history/${id}/export/pdf" download>Download PDF</a>
+        <a class="btn btn-outline btn-sm" href="/api/history/${id}/export/md" download>Download Markdown</a></div></article>`;
+    }).join('') : '<div class="box">No saved checks yet. Complete a check to see its input and results here.</div>';
+  } catch (error) { $('historyMsg').textContent = error.message; }
+}
+$('historyBtn').onclick = openHistory;
+$('mobileHistory').onclick = openHistory;
+$('mobileCheck').onclick = goHome;
+$('mobileReport').onclick = () => { if (lastResult && !busy) showView('work'); };
+$('historyHomeBtn').onclick = goHome;
+$('clearHistoryBtn').onclick = async () => {
+  if (!confirm('Delete all saved checks on this computer? This cannot be undone.')) return;
+  const response = await fetch('/api/history/clear', {method:'POST', headers:{'X-SourceLoop':'1'}});
+  if (!response.ok) { $('historyMsg').textContent = 'Could not clear history.'; return; }
+  await openHistory();
+};
+$('historyList').onclick = async event => {
+  const button = event.target.closest('[data-run]'); if (!button) return;
+  try {
+    const result = await readJSON('/api/history/' + button.dataset.run);
+    stageLog = []; stopClock(); showView('work'); resetSteps('idle'); $('clock').textContent = '';
+    $('progressMsg').textContent = 'Saved result'; $('errorBox').hidden = true; $('liveFeed').hidden = true;
+    $('inputPreview').textContent = result.input; render(result);
+  } catch (error) { $('historyMsg').textContent = error.message; }
+};
 function detailMessage(detail) {
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) return 'Input rejected: ' + detail.map(d => d.msg).filter(Boolean).join('; ');
@@ -486,7 +562,7 @@ async function runCheck(sourceTexts = {}) {
   if (busy) return;
   const input = $('input').value.trim();
   if (input.length < 10) return;
-  stageLog = []; lastResult = null;
+  stageLog = []; lastResult = null; $('mobileReport').disabled = true;
   showView('work');
   resetSteps(); STAGES.forEach(s => setStage(s.key, 'pending'));
   $('errorBox').hidden = true; $('report').hidden = true; $('report').replaceChildren();
@@ -499,7 +575,7 @@ async function runCheck(sourceTexts = {}) {
   setBusy(true); startClock();
   controller = new AbortController(); let completed = false;
   try {
-    const response = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json', 'X-SourceLoop':'1'}, body:JSON.stringify({text:input, source_texts:sourceTexts}), signal:controller.signal});
+    const response = await fetch('/api/check', {method:'POST', headers:{'Content-Type':'application/json', 'X-SourceLoop':'1'}, body:JSON.stringify({text:input, source_texts:sourceTexts, search_enabled:$('searchEnabled').checked}), signal:controller.signal});
     if (!response.ok) {
       let message = `The server rejected the request (HTTP ${response.status}).`;
       try { message = detailMessage((await response.json()).detail) || message; } catch {}
@@ -613,9 +689,11 @@ readJSON('/api/config').then(config => {
     : 'Three different models are configured.';
   $('statusPanel').innerHTML = `<h2>${config.ready ? 'Live API configured' : 'Live API not configured'}</h2>
     ${config.roles.map(r => `<div class="model-row"><b>Reviewer ${esc(r.role)}</b><span class="mono">${esc(r.model)}</span></div>`).join('')}
-    <p>${esc(note)}${config.save_runs ? ' SAVE_RUNS is on: results, including your text, are saved to runs/.' : ''}</p>
+    <p>${esc(note)} ${config.save_runs ? 'History saving is on: completed results, including your text, are stored on this computer.' : 'History saving is off: completed results will not be stored.'}</p>
     <p>Keys stay on the local Python server and never reach this page.</p>`;
   if (!config.ready) composeMessage('warn', '<p><b>Live checks are not set up.</b> Add your API key to the <span class="mono">.env</span> file and restart the app. You can explore a demo result meanwhile.</p><button class="btn btn-outline btn-sm" type="button" data-demo>Open demo</button>');
+  $('searchEnabled').disabled = !config.search_available;
+  if (!config.search_available) $('searchEnabled').closest('label').querySelector('small').textContent = 'Requires a DeepSeek API key on this computer';
   $('composeMsg').querySelector('[data-demo]')?.addEventListener('click', openDemo);
   updateInput();
 }).catch(() => {

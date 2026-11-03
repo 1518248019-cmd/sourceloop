@@ -1,6 +1,16 @@
 # SourceLoop
 
-本地课堂 Demo：输入一段带引用的 AI 回答，查看来源证据、A/B/C 独立初审、交叉复核、互评证据链和逐条主张的选择结果。英文界面，中文启动说明。Python 3.11 或更新版本。
+本地课堂 Demo：输入一段 AI 回答，可核查附带的引用，也可在无链接时开启自动搜索。查看 A/B/C 独立初审、交叉复核、互评证据链和逐条主张的结果。英文界面，中文启动说明。Python 3.11 或更新版本。
+
+## 版本更新
+
+### v0.3.0（2026-11-02）
+
+- 新增按次开启的无链接来源搜索；有引用链接时仍优先核查原链接。
+- 新增本地历史记录，保存已完成核查的输入和结果；History 页面可查看报告、下载 PDF 或 Markdown，也可清除记录。
+- 电脑版与手机版共用核查、搜索、历史和报告功能；手机布局新增底部导航并调整报告与下载操作的排版。
+
+历史记录只保存在运行该项目的电脑上。手机访问同一台电脑的服务时会看到同一份历史；换一台电脑启动项目不会自动同步历史。
 
 ## 第一次启动
 
@@ -25,6 +35,12 @@ cp .env.example .env
 ```
 
 浏览器打开 **http://127.0.0.1:8000**。没有密钥时可以点击 **View illustrative example** 预览完整结果布局；这是明确标注的合成案例，不代表真实 API 运行结果。
+
+手机和电脑连接同一网络时，可用手机浏览器打开电脑的局域网地址和端口（需把 `.env` 中 `HOST` 改为 `0.0.0.0` 并允许本机防火墙访问）。页面会自动切换为手机布局，底部提供“新核查、历史、报告”导航；两种布局使用相同的功能和结果。不要把这个本地服务直接公开到互联网。
+
+每次核查可独立勾选 **Find sources when no links are provided**。这需要 DeepSeek API Key；用户输入有链接时仍优先核查原链接。无链接且勾选后，每条主张通过 DeepSeek Search 找到来源，再交给 A/B/C 审查。搜索结果会在报告中标为“Found by search”。搜索请求可能产生额外费用。
+
+每次成功完成的核查都会保存在本地 `runs/`。前端 **History** 直接列出原始输入和每条主张的结论，可以打开完整报告、下载 PDF 或 Markdown，也可以清除全部记录。PDF 与 Markdown 都是直接下载的文件。历史包含原始输入和来源正文，不要把 `runs/` 上传到 GitHub。
 
 关闭服务：在终端按 Ctrl+C。再次启动只需最后一条 Python 命令。8000 端口占用时在 .env 中把 PORT 改为 8001，再使用对应网址。
 
@@ -89,7 +105,7 @@ C_MODEL=从目录复制第三个模型ID
 2. 配好 API 后，点击 Load live input example，或粘贴自己准备的英文文本及完整 HTTP(S) 引用链接。
 3. 点击 Check sources & claims。进度由 Python 实际阶段事件驱动，页面不会用计时动画伪装模型工作。
 4. 展开 Independent reviews、Cross-review、Peer scoring details、Source material 和 Run details，检查证据、评分及各角色意见。
-5. 点击 Download JSON 保存真实结果。录屏前先运行自己的案例，确认来源可读和模型输出稳定。模型可能没有分歧，系统不会编造分歧来保证演示效果。
+5. 到 History 查看原始输入和逐条结论，按需下载 PDF 或 Markdown。录屏前先运行自己的案例，确认来源可读和模型输出稳定。模型可能没有分歧，系统不会编造分歧来保证演示效果。
 
 一次核查通常有 7 次逻辑模型调用：提取 1 次、独立审查 3 次、互评 3 次。触发交叉复核增加 3 次。每个调用最多 2 次尝试，重试可能增加费用。没有后台循环调用或自动扣费充值。
 
@@ -107,22 +123,23 @@ Stop waiting 会中止浏览器请求，并触发后台取消；供应商已经�
 - Python 检查引文是否存在于对应来源正文中。无法匹配的引文被移除。没有有效引文的确定性判断会降为证据不足，并保留原模型判断字段以便审计。引文存在不能证明解释正确。
 - 网页文本、输入及同行意见都作为不可信数据传入提示词，要求模型忽略其中的指令；这不能完全消除提示注入风险。
 
-模型判断标签：Supported、Partially supported、Contradicted、Insufficient evidence；最终还可能显示 Unresolved。抓取失败不等于引用虚假；证据不足不等于主张为假。系统只审查提供的证据，不输出总体真理分数。
+模型判断标签：Supported、Partially supported、Contradicted、Insufficient evidence；最终还可能显示 Unresolved。抓取失败不等于引用虚假；证据不足不等于主张为假。系统只审查本次取得的证据，不输出总体真理分数。
 
 ## 文件结构
 
 ```text
 app.py                       后台、数据结构、提示词、API 调用和流程
- templates/index.html        页面与 CSS（无外部 CDN）
- templates/app.js            交互与报告展示
+report_export.py             Markdown 与 PDF 报告生成
+templates/index.html        页面与 CSS（无外部 CDN）
+templates/app.js            交互与报告展示
 widget.py                    桌面小窗（pywebview，全局快捷键）
 capture.py                   从剪贴板或屏幕 OCR 读取 AI 回答
 start-widget.command         macOS 双击启动小窗
 requirements-widget.txt      小窗依赖
- examples/demo_case.json     实时输入示例
- examples/offline_result.json 明确标注的合成结果
- examples/build_offline_fixture.py 合成示例生成脚本
- tests/test_app.py           离线自动化验证
+examples/demo_case.json      实时输入示例
+examples/offline_result.json 明确标注的合成结果
+examples/build_offline_fixture.py 合成示例生成脚本
+tests/test_app.py            离线自动化验证
 .env.example                 配置模板；不含真实密钥
 .gitignore                   排除密钥、运行记录及缓存
 requirements.txt             兼容版本范围
@@ -131,9 +148,9 @@ requirements-dev.txt         测试依赖
 README.md                    本说明
 ```
 
-前端 API：GET /api/config、GET /api/example、GET /api/offline-example；POST /api/check 使用 JSON `{"text":"...", "source_texts":{"<链接>":"<粘贴的正文>"}}`（source_texts 可选，最多 5 项，每项 50–200,000 字符），请求头 `X-SourceLoop: 1`，返回逐行 JSON（progress、heartbeat、result 或 error）。结果含 schema_version 2、主张、来源正文、三方初审、复核、互评分、逐条选择结果、警告及调用用量。不要把逐行 JSON 作为单一 JSON 解析。
+前端 API：GET /api/config、GET /api/example、GET /api/offline-example、GET /api/history、GET /api/history/{run_id}、GET /api/history/{run_id}/export/pdf、GET /api/history/{run_id}/export/md；POST /api/history/clear 清除记录。POST /api/check 使用 JSON `{"text":"...", "search_enabled":false, "source_texts":{"<链接>":"<粘贴的正文>"}}`（source_texts 可选，最多 5 项，每项 50–200,000 字符），请求头 `X-SourceLoop: 1`，返回逐行 JSON（progress、heartbeat、result 或 error）。结果含 schema_version 2、主张、来源正文、三方初审、复核、互评分、逐条选择结果、警告及调用用量。不要把逐行 JSON 作为单一 JSON 解析。
 
-默认不在磁盘保存输入；结果暂留浏览器页面内。设置 `SAVE_RUNS=true` 后，真实结果保存到 `runs/`，包含输入和来源正文。该目录已被 Git 排除。下载的 JSON 同样可能包含这些内容，请自行管理。
+成功完成的真实结果自动保存在本地 `runs/`，包含输入和来源正文。该目录已被 Git 排除。下载的报告同样可能包含这些内容，请自行管理。
 
 ## 测试
 
@@ -144,7 +161,7 @@ python -m pytest -q
 
 测试使用模拟供应商及来源，不消耗 API 额度。涵盖审查流转、无分歧分支、引文失配、来源失败、API 报错、输入验证及本地保护。没有密钥时无法确认真实账号权限、余额、模型兼容性或模型判断质量。首次填入密钥后仍需运行一个真实案例。
 
-交付验证：27 项 Python 测试通过；本地浏览器已检查桌面和手机布局，DeepSeek 实时流程已返回三方初审和互评分。当前配置若三角色使用相同模型，只验证流程分工，不能视作跨模型独立验证。
+当前配置若三角色使用相同模型，只验证流程分工，不能视作跨模型独立验证。
 
 ## GitHub 与后续部署
 
@@ -160,4 +177,4 @@ python -m uvicorn app:app --host 0.0.0.0 --port 8000
 
 **这是本地单用户原型。** 当前仅处理一个并发核查，不含登录、跨进程队列、费用硬限额或生产级网络隔离。公开部署前增加访问控制、请求限流、持久队列、费用控制与出站网络隔离；同源检查本身不能保护公开接口。来源抓取已阻止私有地址和异常端口，逐跳验证重定向，但公共部署仍应使用网络级隔离处理 DNS 重绑定等情况。
 
-当前不支持 PDF、受登录保护页面、浏览器动态渲染、自动搜索补证或 DOI 元数据专门校验。反爬页面可能被提取成普通正文，模型必须据此报告证据缺口，不能视为成功核实文献。人工核对证据仍然必要。
+当前不支持受登录保护页面、浏览器动态渲染或 DOI 元数据专门校验。自动搜索仅在没有链接且本次开启搜索时运行。反爬页面可能被提取成普通正文，模型必须据此报告证据缺口，不能视为成功核实文献。人工核对证据仍然必要。
