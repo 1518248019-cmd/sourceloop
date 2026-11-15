@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import ipaddress
 import json
 import os
@@ -9,6 +10,7 @@ import re
 import socket
 import time
 import uuid
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
@@ -21,13 +23,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from report_export import report_to_markdown, report_to_pdf
+from source_types import source_kind
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
-app = FastAPI(title="SourceLoop", version="0.3.0")
-RUN_LOCK = asyncio.Lock()
+app = FastAPI(title="SourceLoop", version="0.4.0")
 MAX_SOURCE_CHARS = 18000
 MAX_BYTES = 2_000_000
+MAX_PDF_BYTES = 15_000_000  # Papers and annual reports are often larger than HTML pages.
+MAX_PDF_PAGES = 40
 MAX_SOURCES = 5
 VERDICTS = Literal["supported", "partially_supported", "contradicted", "insufficient_evidence"]
 
@@ -114,7 +118,50 @@ def public_config() -> dict:
     return {"roles": roles, "ready": all(r["configured"] for r in roles),
             "search_available": bool(setting("A", "API_KEY") and "deepseek.com" in config("A")["base_url"]),
             "distinct_models": len({config(r)["model"] for r in ("A", "B", "C") if config(r)["model"]}),
-            "save_runs": True}
+            "save_runs": True, "limits": limits(), "active_checks": ACTIVE["checks"],
+            "history_scope": "per_browser" if per_browser_history() else "shared"}
+
+
+def limits() -> dict:
+    return {"concurrent_checks": int(os.getenv("MAX_CONCURRENT_CHECKS", "3")),
+            "checks_per_hour_per_user": int(os.getenv("CHECKS_PER_HOUR_PER_USER", "20")),
+            "checks_per_day": int(os.getenv("CHECKS_PER_DAY", "300"))}
+
+
+# Admission control. Kept in memory because the app runs as one process; a multi-instance deployment
+# would move these counters to a shared store and the checks to a job queue (see README, "Scaling").
+ACTIVE = {"checks": 0}
+RECENT_BY_CLIENT: dict[str, deque] = {}
+RECENT_ALL: deque = deque()
+
+
+def admit(client: str) -> None:
+    """Raise 429 when the server is full or a user/day budget is spent; otherwise reserve a slot."""
+    lim, now = limits(), time.time()
+    if ACTIVE["checks"] >= lim["concurrent_checks"]:
+        raise HTTPException(429, f"All {lim['concurrent_checks']} check slots are busy. Try again in about a minute.")
+    while RECENT_ALL and now - RECENT_ALL[0] > 86400:
+        RECENT_ALL.popleft()
+    if len(RECENT_ALL) >= lim["checks_per_day"]:
+        raise HTTPException(429, "Today's check budget for this server is used up. It resets within 24 hours.")
+    mine = RECENT_BY_CLIENT.setdefault(client, deque())
+    while mine and now - mine[0] > 3600:
+        mine.popleft()
+    if len(mine) >= lim["checks_per_hour_per_user"]:
+        wait = int(3600 - (now - mine[0])) // 60 + 1
+        raise HTTPException(429, f"You reached {lim['checks_per_hour_per_user']} checks this hour. Try again in about {wait} min.")
+    mine.append(now)
+    RECENT_ALL.append(now)
+    ACTIVE["checks"] += 1
+
+
+def client_id(request: Request) -> str:
+    # Behind a reverse proxy (Render, Fly, nginx) the real address is in X-Forwarded-For; only trust it when told to.
+    if os.getenv("TRUST_PROXY", "").lower() in ("1", "true", "yes"):
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if forwarded:
+            return forwarded
+    return request.client.host if request.client else "unknown"
 
 
 def extract_urls(text: str) -> list[str]:
@@ -147,8 +194,34 @@ class SourceBlocked(ValueError):
     """The site refused automated access (401/403/429), as opposed to a missing or broken page."""
 
 
-async def read_page(client: httpx.AsyncClient, url: str) -> tuple[str, str, str]:
-    """Return (title, readable text, final URL), revalidating every redirect hop."""
+def pdf_text(data: bytes) -> tuple[str, str, bool]:
+    """Return (title, text, more_pages_skipped) from a PDF. Raises ValueError for unreadable files."""
+    from pypdf import PdfReader
+    from pypdf.errors import PdfReadError
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted:
+            reader.decrypt("")
+        pages, length = [], 0
+        for page in reader.pages[:MAX_PDF_PAGES]:
+            text = norm(page.extract_text() or "")
+            pages.append(text)
+            length += len(text)
+            # Only the first MAX_SOURCE_CHARS are reviewed; stop early instead of parsing a 300-page report.
+            if length > MAX_SOURCE_CHARS * 2:
+                break
+        meta_title = str((reader.metadata or {}).get("/Title") or "").strip()
+        skipped = len(pages) < len(reader.pages)
+    except (PdfReadError, ValueError, KeyError, TypeError, IndexError) as exc:
+        raise ValueError("The PDF could not be read (damaged, encrypted or image-only).") from exc
+    body = norm(" ".join(pages))
+    if len(body) < 160:
+        raise ValueError("The PDF has too little extractable text; it may be a scanned image.")
+    return meta_title or body[:120], body, skipped
+
+
+async def read_page(client: httpx.AsyncClient, url: str) -> tuple[str, str, str, str]:
+    """Return (title, readable text, final URL, format), revalidating every redirect hop."""
     current = url
     for _ in range(5):
         await validate_public_url(current)
@@ -164,13 +237,20 @@ async def read_page(client: httpx.AsyncClient, url: str) -> tuple[str, str, str]
             if response.status_code >= 400:
                 raise ValueError(f"Source returned HTTP {response.status_code}.")
             content_type = response.headers.get("content-type", "").lower()
-            if not any(t in content_type for t in ("text/html", "application/xhtml", "text/plain")):
-                raise ValueError("This version reads HTML/text pages only; PDF and other files are unsupported.")
+            is_pdf = "application/pdf" in content_type or (
+                "octet-stream" in content_type and urlsplit(current).path.lower().endswith(".pdf"))
+            if not is_pdf and not any(t in content_type for t in ("text/html", "application/xhtml", "text/plain")):
+                raise ValueError("This version reads HTML, plain-text and PDF sources; this file type is unsupported.")
+            limit = MAX_PDF_BYTES if is_pdf else MAX_BYTES
             content = bytearray()
             async for chunk in response.aiter_bytes():
                 content.extend(chunk)
-                if len(content) > MAX_BYTES:
-                    raise ValueError("Source exceeds the 2 MB download limit.")
+                if len(content) > limit:
+                    raise ValueError(f"Source exceeds the {limit // 1_000_000} MB download limit.")
+            if is_pdf:
+                # pypdf is CPU-bound; keep the event loop free for other users' checks.
+                title, body, _ = await asyncio.to_thread(pdf_text, bytes(content))
+                return title, body, current, "pdf"
             html = content.decode(response.encoding or "utf-8", errors="replace")
             if "text/plain" in content_type:
                 title, body = "Text source", norm(html)
@@ -183,7 +263,7 @@ async def read_page(client: httpx.AsyncClient, url: str) -> tuple[str, str, str]
                 body = norm(region.get_text(" ", strip=True))
             if len(body) < 160:
                 raise ValueError("Too little readable text; page may require JavaScript or sign-in.")
-            return title, body, current
+            return title, body, current, "text" if "text/plain" in content_type else "html"
     raise ValueError("Too many redirects.")
 
 
@@ -204,27 +284,75 @@ async def archived_copy(client: httpx.AsyncClient, url: str) -> tuple[str, str] 
     return f"https://web.archive.org/web/{stamp}id_/{url}", captured.isoformat()
 
 
+# Retrieved pages are reused for SOURCE_CACHE_SECONDS so repeated checks of a popular link skip the download.
+# In-memory and per process: a multi-instance deployment would move this to Redis or similar.
+SOURCE_CACHE: dict[str, tuple[float, dict]] = {}
+SOURCE_CACHE_MAX = 300
+
+
+def cached_source(source_id: str, url: str) -> dict | None:
+    hit = SOURCE_CACHE.get(url)
+    ttl = float(os.getenv("SOURCE_CACHE_SECONDS", "86400"))
+    if not hit or time.time() - hit[0] > ttl:
+        SOURCE_CACHE.pop(url, None)
+        return None
+    return {**hit[1], "id": source_id, "cached": True}
+
+
+def remember_source(source: dict) -> None:
+    if source["status"] != "retrieved" or source.get("via") not in ("live", "archive"):
+        return
+    if len(SOURCE_CACHE) >= SOURCE_CACHE_MAX:
+        SOURCE_CACHE.pop(min(SOURCE_CACHE, key=lambda u: SOURCE_CACHE[u][0]))
+    SOURCE_CACHE[source["url"]] = (time.time(), {k: v for k, v in source.items() if k != "id"})
+
+
 async def fetch_source(source_id: str, url: str) -> dict:
+    if (hit := cached_source(source_id, url)) is not None:
+        return hit
+    source = await _fetch_source(source_id, url)
+    remember_source(source)
+    return source
+
+
+def official_text_endpoint(url: str) -> str | None:
+    """Some academic sites block scripted page loads but publish the same text through an official API.
+    PubMed article pages answer bots with a cookie challenge; NCBI E-utilities returns the abstract as text."""
+    parts = urlsplit(url)
+    match = re.fullmatch(r"/(\d{1,9})/?", parts.path or "")
+    if (parts.hostname or "").lower() in ("pubmed.ncbi.nlm.nih.gov", "www.ncbi.nlm.nih.gov") and match:
+        return ("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?"
+                + urlencode({"db": "pubmed", "id": match.group(1), "rettype": "abstract", "retmode": "text"}))
+    return None
+
+
+async def _fetch_source(source_id: str, url: str) -> dict:
     source = {"id": source_id, "url": url, "final_url": url, "title": "", "status": "unavailable", "via": "live",
-              "text": "", "truncated": False, "error": "", "retrieved_at": datetime.now(timezone.utc).isoformat()}
+              "kind": source_kind(url), "text": "", "truncated": False, "error": "",
+              "retrieved_at": datetime.now(timezone.utc).isoformat()}
     try:
         # No cookies, no browser session, no environment proxy credentials.
         async with httpx.AsyncClient(timeout=15, trust_env=False,
                                      headers={"User-Agent": "SourceLoop-ClassroomDemo/0.1"}) as client:
             try:
-                title, body, final_url = await read_page(client, url)
+                if endpoint := official_text_endpoint(url):
+                    title, body, _, fmt = await read_page(client, endpoint)
+                    title, final_url = body[:160], url
+                    source["read_via_api"] = "NCBI E-utilities (PubMed abstract)"
+                else:
+                    title, body, final_url, fmt = await read_page(client, url)
             except SourceBlocked as blocked:
                 # Only refusals fall back to the archive; a 404 or broken link must still show as unavailable.
                 snapshot = await archived_copy(client, url)
                 if not snapshot:
                     raise ValueError(f"{blocked} No Internet Archive copy was available.") from None
                 try:
-                    title, body, final_url = await read_page(client, snapshot[0])
+                    title, body, final_url, fmt = await read_page(client, snapshot[0])
                 except (ValueError, OSError, httpx.HTTPError, asyncio.TimeoutError):
                     raise ValueError(f"{blocked} The Internet Archive copy could not be read either.") from None
                 source.update(via="archive", archived_at=snapshot[1], live_error=str(blocked))
         source.update(status="retrieved", title=title[:300], text=body[:MAX_SOURCE_CHARS], final_url=final_url,
-                      truncated=len(body) > MAX_SOURCE_CHARS, original_characters=len(body))
+                      truncated=len(body) > MAX_SOURCE_CHARS, original_characters=len(body), format=fmt)
         return source
     except (ValueError, OSError, httpx.HTTPError, asyncio.TimeoutError) as exc:
         source["error"] = str(exc)[:300] if isinstance(exc, ValueError) else "Source could not be retrieved (network/DNS/timeout)."
@@ -260,7 +388,7 @@ async def search_claim_sources(claims: list[dict], existing_urls: list[str], war
                 if not url.startswith("https://") or url in seen or len(body) < 50:
                     continue
                 source_id = f"S{len(existing_urls) + len(found) + 1}"
-                found.append({"id": source_id, "url": url, "final_url": url,
+                found.append({"id": source_id, "url": url, "final_url": url, "kind": source_kind(url),
                               "title": str(item.get("title") or "Search result")[:300],
                               "status": "retrieved", "via": "search", "text": body[:MAX_SOURCE_CHARS],
                               "truncated": len(body) > MAX_SOURCE_CHARS,
@@ -275,7 +403,7 @@ async def search_claim_sources(claims: list[dict], existing_urls: list[str], war
 
 def pasted_source(source_id: str, url: str, text: str) -> dict:
     body = norm(text)
-    return {"id": source_id, "url": url, "final_url": url, "title": "Text pasted by the user", "status": "retrieved",
+    return {"id": source_id, "url": url, "final_url": url, "kind": source_kind(url), "title": "Text pasted by the user", "status": "retrieved",
             "via": "pasted", "text": body[:MAX_SOURCE_CHARS], "truncated": len(body) > MAX_SOURCE_CHARS,
             "original_characters": len(body), "error": "", "retrieved_at": datetime.now(timezone.utc).isoformat()}
 
@@ -473,14 +601,11 @@ def aggregate_scores(claims: list[dict], reviews: dict[str, dict], scores: list[
     return {"assessments": assessments, "summary": summary}, standings
 
 
-async def run_check(text: str, emit, source_texts: dict[str, str] | None = None,
-                    search_enabled: bool = False) -> dict:
-    started = time.monotonic()
-    run_id = uuid.uuid4().hex
-    usage = []
+async def gather_evidence(text: str, emit, usage: list, warnings: list, source_texts: dict[str, str] | None,
+                          search_enabled: bool) -> tuple[list[dict], list[dict]]:
+    """Extract claims and read their sources. Shared by the full pipeline and the single-model baseline."""
     urls = extract_urls(text)
     catalog = [{"id": f"S{i}", "url": u} for i, u in enumerate(urls[:MAX_SOURCES], 1)]
-    warnings = []
     if len(urls) > MAX_SOURCES:
         warnings.append(f"Only the first {MAX_SOURCES} URLs were checked.")
     if not urls and not search_enabled:
@@ -520,10 +645,35 @@ async def run_check(text: str, emit, source_texts: dict[str, str] | None = None,
         if s["status"] != "retrieved":
             warnings.append(f"{s['id']}: {s['error']}")
     await emit("sources", "done", f"Read {sum(s['status'] == 'retrieved' for s in sources)} of {len(sources)} sources.", {"sources": sources})
+    return claims, sources
+
+
+REVIEW_TASK = ("Independently audit every claim against its associated sources. Include one assessment per claim. "
+               "Cite exact source text and give 1-4 concise evidence_chain steps connecting the quotations to the whole verdict. "
+               "Flag needs_review for material ambiguity. Do not assume any peer verdict.")
+
+
+async def run_baseline(text: str, search_enabled: bool = False) -> dict:
+    """Single-model baseline for evaluation: same claims, sources and quote checks, but one reviewer (A),
+    no cross-review and no peer scoring. Comparing it with run_check shows what the A/B/C loop adds."""
+    async def silent(*_args, **_kwargs):
+        return None
+    started, usage, warnings = time.monotonic(), [], []
+    claims, sources = await gather_evidence(text, silent, usage, warnings, None, search_enabled)
+    review = check_review(await call_model("A", REVIEW_TASK, {"claims": claims, "sources": sources}, Review, usage),
+                          claims, sources)
+    return {"mode": "baseline", "input": text, "claims": claims, "sources": sources, "final": review,
+            "warnings": warnings, "calls": usage, "elapsed_seconds": round(time.monotonic() - started, 1)}
+
+
+async def run_check(text: str, emit, source_texts: dict[str, str] | None = None,
+                    search_enabled: bool = False, save: bool = True, owner: str | None = None) -> dict:
+    started = time.monotonic()
+    run_id = uuid.uuid4().hex
+    usage, warnings = [], []
+    claims, sources = await gather_evidence(text, emit, usage, warnings, source_texts, search_enabled)
     packet = {"claims": claims, "sources": sources}
-    task = ("Independently audit every claim against its associated sources. Include one assessment per claim. "
-            "Cite exact source text and give 1-4 concise evidence_chain steps connecting the quotations to the whole verdict. "
-            "Flag needs_review for material ambiguity. Do not assume any peer verdict.")
+    task = REVIEW_TASK
     await emit("review", "running", "Models A, B and C are independently reviewing the same evidence.")
     # Gather errors as values so no billable sibling is left running after failure.
     responses = await asyncio.gather(*(call_model(r, task, packet, Review, usage) for r in "ABC"), return_exceptions=True)
@@ -577,6 +727,11 @@ async def run_check(text: str, emit, source_texts: dict[str, str] | None = None,
                "disputed_claim_ids": disputed, "peer_scores": peer_scores, "standings": standings,
                "final": final, "warnings": warnings, "calls": usage,
               "roles": public_config()["roles"], "elapsed_seconds": round(time.monotonic() - started, 1)}
+    if not save:
+        result["history_saved"] = False
+        return result
+    if owner:
+        result["owner"] = owner
     try:
         directory = ROOT / "runs"
         directory.mkdir(exist_ok=True)
@@ -593,12 +748,19 @@ async def local_guard(request: Request, call_next):
     # Prevent drive-by websites from spending a local user's API credits.
     if request.method == "POST":
         origin = request.headers.get("origin")
-        expected = f"{request.url.scheme}://{request.headers.get('host', '')}"
-        if origin and origin != expected:
+        # Compare hosts, not schemes: behind an HTTPS proxy the app itself sees plain http.
+        if origin and urlsplit(origin).netloc != request.headers.get("host", ""):
             return JSONResponse({"detail": "Cross-origin requests are not allowed."}, status_code=403)
         if request.headers.get("x-sourceloop") != "1":
             return JSONResponse({"detail": "Missing SourceLoop request header."}, status_code=403)
+    uid = request.cookies.get("sl_uid", "")
+    fresh = not re.fullmatch(r"[0-9a-f]{32}", uid)
+    request.state.uid = uuid.uuid4().hex if fresh else uid
     response = await call_next(request)
+    if fresh:
+        # Anonymous browser id, only used to keep each visitor's history separate on a shared server.
+        response.set_cookie("sl_uid", request.state.uid, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax",
+                            secure=request.headers.get("x-forwarded-proto", request.url.scheme) == "https")
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
@@ -625,6 +787,21 @@ async def get_config():
     return public_config()
 
 
+@app.get("/api/health")
+async def health():
+    """For uptime checks on a hosted deployment."""
+    return {"ok": True, "version": app.version, "ready": public_config()["ready"], "active_checks": ACTIVE["checks"]}
+
+
+@app.get("/api/eval")
+async def evaluation():
+    """Latest evaluation summary written by eval/run_eval.py, shown on the Evaluation page."""
+    path = ROOT / "eval" / "results" / "latest.json"
+    if not path.is_file():
+        return {"available": False}
+    return JSONResponse({"available": True, **json.loads(path.read_text(encoding="utf-8"))})
+
+
 @app.get("/api/example")
 async def example():
     return JSONResponse(json.loads((ROOT / "examples" / "demo_case.json").read_text(encoding="utf-8")))
@@ -635,14 +812,34 @@ async def offline_example():
     return JSONResponse(json.loads((ROOT / "examples" / "offline_result.json").read_text(encoding="utf-8")))
 
 
+def per_browser_history() -> bool:
+    """Local use (default): one person, one shared history. A public server sets HISTORY_SCOPE=per_browser
+    so visitors only see their own checks."""
+    return os.getenv("HISTORY_SCOPE", "shared").strip().lower() == "per_browser"
+
+
+def visible(data: dict, request: Request) -> bool:
+    return not per_browser_history() or data.get("owner") == getattr(request.state, "uid", None)
+
+
 def history_path(run_id: str) -> Path:
     if not re.fullmatch(r"[0-9a-f]{32}", run_id):
         raise HTTPException(404, "History item not found.")
     return ROOT / "runs" / f"{run_id}.json"
 
 
+def load_history(run_id: str, request: Request) -> dict:
+    path = history_path(run_id)
+    if not path.is_file():
+        raise HTTPException(404, "History item not found.")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not visible(data, request):
+        raise HTTPException(404, "History item not found.")
+    return data
+
+
 @app.get("/api/history")
-async def list_history():
+async def list_history(request: Request):
     directory = ROOT / "runs"
     items = []
     for path in sorted(directory.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True) if directory.exists() else []:
@@ -650,6 +847,8 @@ async def list_history():
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
+            if not visible(data, request):
+                continue
             decisions = {a.get("claim_id"): a for a in data.get("final", {}).get("assessments", [])}
             outcomes = [{"claim_id": claim.get("id"), "text": claim.get("text", ""),
                          "verdict": decisions.get(claim.get("id"), {}).get("verdict", "unresolved")}
@@ -663,19 +862,13 @@ async def list_history():
 
 
 @app.get("/api/history/{run_id}")
-async def get_history(run_id: str):
-    path = history_path(run_id)
-    if not path.is_file():
-        raise HTTPException(404, "History item not found.")
-    return JSONResponse(json.loads(path.read_text(encoding="utf-8")))
+async def get_history(run_id: str, request: Request):
+    return JSONResponse(load_history(run_id, request))
 
 
 @app.get("/api/history/{run_id}/export/{format_name}")
-async def export_history(run_id: str, format_name: str):
-    path = history_path(run_id)
-    if not path.is_file():
-        raise HTTPException(404, "History item not found.")
-    data = json.loads(path.read_text(encoding="utf-8"))
+async def export_history(run_id: str, format_name: str, request: Request):
+    data = load_history(run_id, request)
     if format_name == "md":
         return Response(report_to_markdown(data), media_type="text/markdown; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="sourceloop-{run_id}.md"'})
@@ -686,24 +879,27 @@ async def export_history(run_id: str, format_name: str):
 
 
 @app.post("/api/history/clear")
-async def clear_history():
+async def clear_history(request: Request):
     directory = ROOT / "runs"
     count = 0
     if directory.exists():
         for path in directory.glob("*.json"):
             if re.fullmatch(r"[0-9a-f]{32}\.json", path.name):
+                try:
+                    if not visible(json.loads(path.read_text(encoding="utf-8")), request):
+                        continue
+                except (OSError, ValueError):
+                    pass
                 path.unlink()
                 count += 1
     return {"deleted": count}
 
 
 @app.post("/api/check")
-async def check(body: CheckInput):
+async def check(body: CheckInput, request: Request):
     if not public_config()["ready"]:
         raise HTTPException(503, "Configure API_KEY and A_MODEL / B_MODEL / C_MODEL in .env, then restart Python.")
-    if RUN_LOCK.locked():
-        raise HTTPException(409, "A check is already running. Wait until it finishes.")
-    await RUN_LOCK.acquire()
+    admit(client_id(request))
 
     async def stream():
         queue = asyncio.Queue()
@@ -713,7 +909,8 @@ async def check(body: CheckInput):
 
         async def worker():
             try:
-                result = await run_check(body.text, emit, body.source_texts, body.search_enabled)
+                result = await run_check(body.text, emit, body.source_texts, body.search_enabled,
+                                         owner=getattr(request.state, "uid", None))
                 await queue.put({"type": "result", "result": result})
             except ModelFailure as exc:
                 await queue.put({"type": "error", "message": str(exc)})
@@ -737,7 +934,7 @@ async def check(body: CheckInput):
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-            RUN_LOCK.release()
+            ACTIVE["checks"] -= 1
 
     return StreamingResponse(stream(), media_type="application/x-ndjson",
                              headers={"X-Accel-Buffering": "no"})

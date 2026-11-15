@@ -4,6 +4,16 @@
 
 ## 版本更新
 
+### v0.4.0（2026-11-15）：回应期中 feedback
+
+教授的三条意见：（1）按真实产品考虑可扩展性；（2）尽量做成完整可运行的应用；（3）加入验证指标——能否为学术内容、公司内容找到来源？
+
+- **学术来源**：可以读 PDF（论文、年报），最多 15 MB、前 40 页；PubMed 文章页会拦截程序访问，改用 NCBI 官方 E-utilities 接口读取摘要。
+- **来源类型**：每个来源标注 Academic / Company / News / Government / Web，以及 PDF、API、Cached 标签（`source_types.py`）。
+- **评估**：`eval/cases.json` 收录 32 条人工标注的主张（学术 14 条、公司 14 条、政府 4 条）。`eval/run_eval.py` 分两种设置跑：带链接，以及不带链接、开启搜索；同时对比完整 A/B/C 流程和单模型 baseline。结果显示在新增的 **Evaluation** 页面。
+- **可扩展性**：取消“一次只能跑一个核查”的全局锁，改为最多 N 个核查并行；按访客限制每小时次数，按服务器限制每天总量，超出时返回 429 并给出提示；同一链接 24 小时内复用已抓取的内容。
+- **完整应用**：提供 `Dockerfile` 和 `render.yaml`，可以直接部署到 Render；`/api/health` 用于健康检查；公开部署时可以设置每个浏览器只看到自己的历史；修复 HTTPS 反向代理后误判跨站请求的问题。
+
 ### v0.3.0（2026-11-02）
 
 - 新增按次开启的无链接来源搜索；有引用链接时仍优先核查原链接。
@@ -114,7 +124,9 @@ Stop waiting 会中止浏览器请求，并触发后台取消；供应商已经�
 ## 核查流程
 
 - 提取最多 3 条主张，保留输入中的原文。只关联输入里已有的来源编号，不允许模型添加待抓取链接。
-- 读取输入中前 5 个不同引用链接，每个只读取一次。最多下载 2 MB；提取正文后最多保留前 18,000 字符，截断会明确标注。
+- 读取输入中前 5 个不同引用链接，每个只读取一次。支持网页、纯文本和 PDF：网页最多下载 2 MB，PDF 最多 15 MB、前 40 页。提取正文后最多保留前 18,000 字符，截断会明确标注。长文件（如 SEC 10-K）的关键数字可能落在 18,000 字符之后。
+- PubMed 文章页会拦截程序访问，这类链接改用 NCBI 官方 E-utilities 接口读取摘要，报告中标注为 API。
+- 读取成功的来源会缓存 24 小时，报告中标注为 Cached。
 - 网站拒绝自动访问（HTTP 401/403/429，例如 CDC、BLS）时，改读 Internet Archive（Wayback Machine）中最近的快照，报告会标明快照日期，并提示可能与当前页面不同。404 等失效链接不会改读存档，仍显示为不可用。
 - 存档也读不到时，报告的 Sources 标签页为该来源提供粘贴框：在浏览器打开链接，全选复制后粘贴，点击 Re-check with pasted text 重新核查（整次核查重跑，约 7–10 次模型调用）。粘贴文本标为“用户粘贴，非抓取”，引文同样对照粘贴文本核验。
 - A/B/C 看到相同的证据，第一轮互相看不到意见。任意两者结论不同，或任一模型标记关键疑问时，三者进入一次交叉复核。所有主张都会在返回格式中保留，重点复核争议项。
@@ -129,6 +141,11 @@ Stop waiting 会中止浏览器请求，并触发后台取消；供应商已经�
 
 ```text
 app.py                       后台、数据结构、提示词、API 调用和流程
+source_types.py              来源类型判断（学术 / 公司 / 新闻 / 政府 / 网页）
+eval/cases.json              32 条人工标注的评估题目
+eval/run_eval.py             批量评估脚本（完整流程 vs 单模型 baseline，带链接 vs 搜索）
+eval/results/latest.json     最近一次评估汇总，供 Evaluation 页面读取
+Dockerfile / render.yaml     容器镜像与 Render 一键部署配置
 report_export.py             Markdown 与 PDF 报告生成
 templates/index.html        页面与 CSS（无外部 CDN）
 templates/app.js            交互与报告展示
@@ -140,6 +157,7 @@ examples/demo_case.json      实时输入示例
 examples/offline_result.json 明确标注的合成结果
 examples/build_offline_fixture.py 合成示例生成脚本
 tests/test_app.py            离线自动化验证
+tests/test_feedback_features.py v0.4 新功能测试（PDF、来源类型、缓存、限流、历史隔离、baseline）
 .env.example                 配置模板；不含真实密钥
 .gitignore                   排除密钥、运行记录及缓存
 requirements.txt             兼容版本范围
@@ -148,9 +166,31 @@ requirements-dev.txt         测试依赖
 README.md                    本说明
 ```
 
-前端 API：GET /api/config、GET /api/example、GET /api/offline-example、GET /api/history、GET /api/history/{run_id}、GET /api/history/{run_id}/export/pdf、GET /api/history/{run_id}/export/md；POST /api/history/clear 清除记录。POST /api/check 使用 JSON `{"text":"...", "search_enabled":false, "source_texts":{"<链接>":"<粘贴的正文>"}}`（source_texts 可选，最多 5 项，每项 50–200,000 字符），请求头 `X-SourceLoop: 1`，返回逐行 JSON（progress、heartbeat、result 或 error）。结果含 schema_version 2、主张、来源正文、三方初审、复核、互评分、逐条选择结果、警告及调用用量。不要把逐行 JSON 作为单一 JSON 解析。
+前端 API：GET /api/config、GET /api/health、GET /api/eval、GET /api/example、GET /api/offline-example、GET /api/history、GET /api/history/{run_id}、GET /api/history/{run_id}/export/pdf、GET /api/history/{run_id}/export/md；POST /api/history/clear 清除记录。POST /api/check（服务器满载或超出限额时返回 429）使用 JSON `{"text":"...", "search_enabled":false, "source_texts":{"<链接>":"<粘贴的正文>"}}`（source_texts 可选，最多 5 项，每项 50–200,000 字符），请求头 `X-SourceLoop: 1`，返回逐行 JSON（progress、heartbeat、result 或 error）。结果含 schema_version 2、主张、来源正文、三方初审、复核、互评分、逐条选择结果、警告及调用用量。不要把逐行 JSON 作为单一 JSON 解析。
 
 成功完成的真实结果自动保存在本地 `runs/`，包含输入和来源正文。该目录已被 Git 排除。下载的报告同样可能包含这些内容，请自行管理。
+
+## 评估（Evaluation）
+
+```bash
+.venv/bin/python eval/run_eval.py                       # 全部：32 条 × 2 种设置 × 2 套系统，约 128 次运行
+.venv/bin/python eval/run_eval.py --settings cited      # 只跑带链接的
+.venv/bin/python eval/run_eval.py --ids A01,C04         # 只跑指定题目
+```
+
+会真实调用 API 并产生费用。结果写入 `eval/results/<时间>/`：`rows.csv` 是逐题结果，`summary.json` 是汇总。同时把汇总复制到 `eval/results/latest.json`，App 的 Evaluation 页面读取的就是这个文件。原始结果含来源全文，已加入 `.gitignore`；只有 `latest.json` 提交到仓库。
+
+指标说明：
+
+| 指标 | 含义 |
+|---|---|
+| Source read / Found a source | 带链接时：链接能否读到正文；搜索时：是否找到至少一个可读来源 |
+| Same site | 搜索找到的来源是否和标注时用的参考网站相同 |
+| Accuracy | 最终结论与人工标注一致的比例；Unresolved 算错 |
+| False “Supported” | 本应不是 Supported 的主张被判成 Supported 的比例。这是核查工具最危险的错误 |
+| Baseline | 只让 Reviewer A 审查一次：没有交叉复核，也没有互评；主张、来源和引文核验与完整流程相同 |
+
+一句话被拆成多条主张时，按最严重的那条计分：有一条 Contradicted，整句就算 Contradicted。新增题目请照 `cases.json` 的格式写，`evidence` 字段填来源中支持这个标注的原文。
 
 ## 测试
 
@@ -175,6 +215,33 @@ python -m uvicorn app:app --host 0.0.0.0 --port 8000
 
 或者配置 HOST、PORT 后运行 `python app.py`。密钥在服务器的环境变量中设置。项目没有绑定具体云厂商。
 
-**这是本地单用户原型。** 当前仅处理一个并发核查，不含登录、跨进程队列、费用硬限额或生产级网络隔离。公开部署前增加访问控制、请求限流、持久队列、费用控制与出站网络隔离；同源检查本身不能保护公开接口。来源抓取已阻止私有地址和异常端口，逐跳验证重定向，但公共部署仍应使用网络级隔离处理 DNS 重绑定等情况。
+### 部署到 Render（得到一个公开网址）
+
+1. 把仓库连接到 Render：New → Blueprint → 选这个仓库，Render 会读取 `render.yaml`。
+2. 在 Render 后台填 `API_KEY`。密钥不要写进仓库。
+3. 部署完成后打开 Render 给的网址；`/api/health` 返回 `ok` 就说明服务正常。
+
+也可以用 Docker：`docker build -t sourceloop . && docker run -p 8000:8000 --env-file .env -e HOST=0.0.0.0 sourceloop`。
+
+线上部署建议设置 `TRUST_PROXY=true`（限流按真实访客 IP 计算）和 `HISTORY_SCOPE=per_browser`（每个访客只看到自己的历史）。`render.yaml` 已经包含这两项。注意：Render 的磁盘在重启后会清空，历史记录会丢失；要长期保存，需要挂载磁盘或改用数据库。
+
+### 容量与扩展（Scaling）
+
+现在的做法（单进程，适合课堂和小规模使用）：
+
+- 最多 `MAX_CONCURRENT_CHECKS` 个核查同时运行（默认 3），超出时返回 429，前端显示“Server busy”。
+- 每个访客每小时最多 `CHECKS_PER_HOUR_PER_USER` 次，整台服务器每天最多 `CHECKS_PER_DAY` 次，作为费用硬上限。
+- 已读取的来源缓存 24 小时；同一链接再被核查时不用重新下载。
+- 每次核查约 7–10 次模型调用，带链接时约 20–60 秒。具体 token 用量见 Evaluation 页面。
+
+如果真的有大量用户，下一步是：
+
+1. **任务队列**：网页只负责提交任务，后台 worker（如 Celery / RQ + Redis）执行核查，前端轮询或订阅进度。这样服务器重启也不会丢任务，worker 数量可以按负载增减。
+2. **共享状态**：限流计数和来源缓存移到 Redis，才能同时跑多个 Web 进程。
+3. **数据库**：历史记录从 `runs/*.json` 改存 Postgres，再加用户账号。
+4. **成本分级**：对低风险内容先用单模型快速核查（约 2 次调用），只有结论有争议时才升级到完整的 A/B/C 流程。Evaluation 页面里的 baseline 对比可以作为分级依据。
+5. **多模型**：A/B/C 换成不同厂商的模型，才是真正独立的交叉审查（README 上文的 OpenRouter 方案）。
+
+仍然没有做到的：登录、持久化任务队列、生产级出站网络隔离。同源检查本身不能保护公开接口，上线后要依靠限流和每日上限来控制费用。来源抓取已阻止私有地址和异常端口，逐跳验证重定向，但公共部署仍应使用网络级隔离处理 DNS 重绑定等情况。
 
 当前不支持受登录保护页面、浏览器动态渲染或 DOI 元数据专门校验。自动搜索仅在没有链接且本次开启搜索时运行。反爬页面可能被提取成普通正文，模型必须据此报告证据缺口，不能视为成功核实文献。人工核对证据仍然必要。
