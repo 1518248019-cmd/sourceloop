@@ -1,0 +1,2166 @@
+{
+  "created_at": "2026-11-15T09:54:38.653395+00:00",
+  "cases": 32,
+  "runs": 64,
+  "wall_seconds": 304,
+  "models": {
+    "A": "deepseek-flash",
+    "B": "deepseek-flash",
+    "C": "deepseek-flash"
+  },
+  "distinct_models": 1,
+  "dataset_version": 1,
+  "labeling": "Each expected verdict was set by reading the cited source text (the quoted passage in 'evidence'). Labels follow the definitions in BASE_PROMPT: overstatements are partially_supported, wrong figures are contradicted, and a source that does not address the claim is insufficient_evidence.",
+  "summary": [
+    {
+      "setting": "cited",
+      "system": "baseline",
+      "category": "academic",
+      "cases": 14,
+      "errors": 0,
+      "source_found_rate": 1.0,
+      "reference_domain_rate": 1.0,
+      "accuracy": 0.857,
+      "accuracy_when_source_read": 0.857,
+      "false_support_rate": 0.0,
+      "abstain_rate": 0.071,
+      "avg_seconds": 7.7,
+      "avg_calls": 2.0,
+      "avg_tokens": 6043
+    },
+    {
+      "setting": "cited",
+      "system": "baseline",
+      "category": "all",
+      "cases": 32,
+      "errors": 0,
+      "source_found_rate": 1.0,
+      "reference_domain_rate": 1.0,
+      "accuracy": 0.844,
+      "accuracy_when_source_read": 0.844,
+      "false_support_rate": 0.0,
+      "abstain_rate": 0.094,
+      "avg_seconds": 7.9,
+      "avg_calls": 2.0,
+      "avg_tokens": 6169
+    },
+    {
+      "setting": "cited",
+      "system": "baseline",
+      "category": "company",
+      "cases": 14,
+      "errors": 0,
+      "source_found_rate": 1.0,
+      "reference_domain_rate": 1.0,
+      "accuracy": 0.857,
+      "accuracy_when_source_read": 0.857,
+      "false_support_rate": 0.0,
+      "abstain_rate": 0.071,
+      "avg_seconds": 7.7,
+      "avg_calls": 2.0,
+      "avg_tokens": 6435
+    },
+    {
+      "setting": "cited",
+      "system": "baseline",
+      "category": "government",
+      "cases": 4,
+      "errors": 0,
+      "source_found_rate": 1.0,
+      "reference_domain_rate": 1.0,
+      "accuracy": 0.75,
+      "accuracy_when_source_read": 0.75,
+      "false_support_rate": 0.0,
+      "abstain_rate": 0.25,
+      "avg_seconds": 8.8,
+      "avg_calls": 2.0,
+      "avg_tokens": 5679
+    },
+    {
+      "setting": "cited",
+      "system": "pipeline",
+      "category": "academic",
+      "cases": 14,
+      "errors": 0,
+      "source_found_rate": 1.0,
+      "reference_domain_rate": 1.0,
+      "accuracy": 0.929,
+      "accuracy_when_source_read": 0.929,
+      "false_support_rate": 0.0,
+      "abstain_rate": 0.0,
+      "avg_seconds": 37.4,
+      "avg_calls": 8.8,
+      "avg_tokens": 51967
+    },
+    {
+      "setting": "cited",
+      "system": "pipeline",
+      "category": "all",
+      "cases": 32,
+      "errors": 0,
+      "source_found_rate": 1.0,
+      "reference_domain_rate": 1.0,
+      "accuracy": 0.875,
+      "accuracy_when_source_read": 0.875,
+      "false_support_rate": 0.0,
+      "abstain_rate": 0.031,
+      "avg_seconds": 29.8,
+      "avg_calls": 8.3,
+      "avg_tokens": 46817
+    },
+    {
+      "setting": "cited",
+      "system": "pipeline",
+      "category": "company",
+      "cases": 14,
+      "errors": 0,
+      "source_found_rate": 1.0,
+      "reference_domain_rate": 1.0,
+      "accuracy": 0.786,
+      "accuracy_when_source_read": 0.786,
+      "false_support_rate": 0.0,
+      "abstain_rate": 0.071,
+      "avg_seconds": 23.1,
+      "avg_calls": 7.9,
+      "avg_tokens": 43023
+    },
+    {
+      "setting": "cited",
+      "system": "pipeline",
+      "category": "government",
+      "cases": 4,
+      "errors": 0,
+      "source_found_rate": 1.0,
+      "reference_domain_rate": 1.0,
+      "accuracy": 1.0,
+      "accuracy_when_source_read": 1.0,
+      "false_support_rate": 0.0,
+      "abstain_rate": 0.0,
+      "avg_seconds": 27.1,
+      "avg_calls": 8.5,
+      "avg_tokens": 42071
+    }
+  ],
+  "rows": [
+    {
+      "id": "A01",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "The Transformer architecture relies entirely on attention mechanisms and dispenses with recurrence and convolutions.",
+      "reference_url": "https://arxiv.org/pdf/1706.03762",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 7.1,
+      "calls": 2,
+      "tokens": 7203,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "pdf"
+      ],
+      "source_urls": [
+        "https://arxiv.org/pdf/1706.03762"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "A02",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "The original Transformer reached 28.4 BLEU on the WMT 2014 English-to-French translation task.",
+      "reference_url": "https://arxiv.org/pdf/1706.03762",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 5.1,
+      "calls": 2,
+      "tokens": 6842,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "pdf"
+      ],
+      "source_urls": [
+        "https://arxiv.org/pdf/1706.03762"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A03",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "The Transformer set its English-to-French record after training for 3.5 days on eight GPUs.",
+      "reference_url": "https://arxiv.org/pdf/1706.03762",
+      "predicted": "partially_supported",
+      "correct": false,
+      "error": "",
+      "seconds": 14.8,
+      "calls": 2,
+      "tokens": 8848,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "pdf"
+      ],
+      "source_urls": [
+        "https://arxiv.org/pdf/1706.03762"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "partially_supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A04",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "BERT pushed the GLUE benchmark score to 80.5%, a 7.7-point absolute improvement.",
+      "reference_url": "https://arxiv.org/abs/1810.04805",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 7.8,
+      "calls": 2,
+      "tokens": 4768,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/1810.04805"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A05",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "BERT reached a Test F1 of 95.0 on SQuAD v1.1 question answering.",
+      "reference_url": "https://arxiv.org/abs/1810.04805",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 4.9,
+      "calls": 2,
+      "tokens": 3958,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/1810.04805"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A06",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "GPT-3 has 175 billion parameters, ten times more than any previous non-sparse language model.",
+      "reference_url": "https://arxiv.org/abs/2005.14165",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 5.5,
+      "calls": 2,
+      "tokens": 4597,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/2005.14165"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A07",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "GPT-3 has 175 billion parameters, 100 times more than any previous non-sparse language model.",
+      "reference_url": "https://arxiv.org/abs/2005.14165",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 5.7,
+      "calls": 2,
+      "tokens": 4728,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/2005.14165"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A08",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "An ensemble of residual networks achieved 3.57% error on the ImageNet test set and won first place in the ILSVRC 2015 classification task.",
+      "reference_url": "https://arxiv.org/abs/1512.03385",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 5.9,
+      "calls": 2,
+      "tokens": 4348,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/1512.03385"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A09",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "partially_supported",
+      "claim": "The ResNet paper proved that deeper networks always perform better, testing models with up to 152 layers.",
+      "reference_url": "https://arxiv.org/abs/1512.03385",
+      "predicted": "partially_supported",
+      "correct": true,
+      "error": "",
+      "seconds": 18.2,
+      "calls": 2,
+      "tokens": 7056,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/1512.03385"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "partially_supported",
+        "partially_supported"
+      ]
+    },
+    {
+      "id": "A10",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "A study of 1,099 Covid-19 patients in China found a median patient age of 47 years.",
+      "reference_url": "https://pubmed.ncbi.nlm.nih.gov/32109013/",
+      "predicted": "insufficient_evidence",
+      "correct": false,
+      "error": "",
+      "seconds": 5.8,
+      "calls": 2,
+      "tokens": 5447,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "text"
+      ],
+      "source_urls": [
+        "https://pubmed.ncbi.nlm.nih.gov/32109013/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "id": "A11",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "In a study of 1,099 Covid-19 patients in China, 88.7% had a fever on admission.",
+      "reference_url": "https://pubmed.ncbi.nlm.nih.gov/32109013/",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 5.4,
+      "calls": 2,
+      "tokens": 5404,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "text"
+      ],
+      "source_urls": [
+        "https://pubmed.ncbi.nlm.nih.gov/32109013/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A12",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "partially_supported",
+      "claim": "At CASP14, AlphaFold predicted protein structures with accuracy competitive with experimental structures in every case.",
+      "reference_url": "https://www.nature.com/articles/s41586-021-03819-2",
+      "predicted": "partially_supported",
+      "correct": true,
+      "error": "",
+      "seconds": 7.8,
+      "calls": 2,
+      "tokens": 7280,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.nature.com/articles/s41586-021-03819-2"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "partially_supported"
+      ]
+    },
+    {
+      "id": "A13",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "AlphaFold was validated at CASP14, where it greatly outperformed other methods.",
+      "reference_url": "https://www.nature.com/articles/s41586-021-03819-2",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 7.0,
+      "calls": 2,
+      "tokens": 7223,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.nature.com/articles/s41586-021-03819-2"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A14",
+      "category": "academic",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "insufficient_evidence",
+      "claim": "A PLOS Medicine study found that moderate coffee drinking lowers the risk of type 2 diabetes.",
+      "reference_url": "https://doi.org/10.1371/journal.pmed.1001942",
+      "predicted": "insufficient_evidence",
+      "correct": true,
+      "error": "",
+      "seconds": 7.2,
+      "calls": 2,
+      "tokens": 6899,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://doi.org/10.1371/journal.pmed.1001942"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "id": "C01",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "Apple committed to making its supply chain and products 100 percent carbon neutral by 2030.",
+      "reference_url": "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 5.3,
+      "calls": 2,
+      "tokens": 4941,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "C02",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "Apple committed to making its supply chain and products carbon neutral by 2040.",
+      "reference_url": "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 6.3,
+      "calls": 2,
+      "tokens": 5094,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "C03",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "Apple plans to reduce its emissions by 75 percent by 2030 and use carbon removal for the remaining 25 percent.",
+      "reference_url": "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 10.9,
+      "calls": 2,
+      "tokens": 6097,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C04",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "NVIDIA reported record quarterly revenue of $22.1 billion for the fourth quarter of fiscal 2024, up 265% from a year earlier.",
+      "reference_url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2024",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 6.5,
+      "calls": 2,
+      "tokens": 8748,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2024"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C05",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "NVIDIA's full-year fiscal 2024 revenue was $60.9 billion, up 265% from the previous year.",
+      "reference_url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2024",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 6.4,
+      "calls": 2,
+      "tokens": 8747,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2024"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": "C06",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "Microsoft announced a multiyear, multibillion dollar investment in OpenAI as the third phase of their partnership.",
+      "reference_url": "https://blogs.microsoft.com/blog/2023/01/23/microsoftandopenaiextendpartnership/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 7.9,
+      "calls": 2,
+      "tokens": 4290,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blogs.microsoft.com/blog/2023/01/23/microsoftandopenaiextendpartnership/"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C07",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "Under its extended partnership with Microsoft, OpenAI uses Azure as its exclusive cloud provider.",
+      "reference_url": "https://blogs.microsoft.com/blog/2023/01/23/microsoftandopenaiextendpartnership/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 5.6,
+      "calls": 2,
+      "tokens": 3792,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blogs.microsoft.com/blog/2023/01/23/microsoftandopenaiextendpartnership/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "C08",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "With a score of 90.0%, Gemini Ultra was the first model to outperform human experts on MMLU.",
+      "reference_url": "https://blog.google/technology/ai/google-gemini-ai/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 10.6,
+      "calls": 2,
+      "tokens": 7517,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blog.google/technology/ai/google-gemini-ai/"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C09",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "Gemini Ultra exceeded state-of-the-art results on all 32 widely used academic benchmarks in LLM research.",
+      "reference_url": "https://blog.google/technology/ai/google-gemini-ai/",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 5.2,
+      "calls": 2,
+      "tokens": 6436,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blog.google/technology/ai/google-gemini-ai/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "C10",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "Google released the first version of Gemini in three sizes: Ultra, Pro and Nano.",
+      "reference_url": "https://blog.google/technology/ai/google-gemini-ai/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 11.5,
+      "calls": 2,
+      "tokens": 7523,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blog.google/technology/ai/google-gemini-ai/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "C11",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "Meta made Llama 2 available free of charge for research and commercial use, with Microsoft as its preferred partner.",
+      "reference_url": "https://about.fb.com/news/2023/07/llama-2/",
+      "predicted": "partially_supported",
+      "correct": false,
+      "error": "",
+      "seconds": 9.1,
+      "calls": 2,
+      "tokens": 5486,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://about.fb.com/news/2023/07/llama-2/"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "partially_supported"
+      ]
+    },
+    {
+      "id": "C12",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "The Holdfast Collective owns 98% of Patagonia, while the Patagonia Purpose Trust owns 2% and all of the voting stock.",
+      "reference_url": "https://www.patagonia.com/ownership/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 9.8,
+      "calls": 2,
+      "tokens": 6111,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "web"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.patagonia.com/ownership/"
+      ],
+      "found_reference_domain": true,
+      "claims": 3,
+      "verdicts": [
+        "supported",
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C13",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "The Patagonia Purpose Trust owns 98% of the company.",
+      "reference_url": "https://www.patagonia.com/ownership/",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 5.1,
+      "calls": 2,
+      "tokens": 4844,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "web"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.patagonia.com/ownership/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "C14",
+      "category": "company",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "Apple's total net sales for fiscal 2023 were $383.3 billion.",
+      "reference_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/aapl-20230930.htm",
+      "predicted": "insufficient_evidence",
+      "correct": false,
+      "error": "",
+      "seconds": 7.5,
+      "calls": 2,
+      "tokens": 10463,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/aapl-20230930.htm"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "id": "G01",
+      "category": "government",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "The CDC recommends that adults aged 18 to 60 get 7 or more hours of sleep.",
+      "reference_url": "https://www.cdc.gov/sleep/about/index.html",
+      "predicted": "insufficient_evidence",
+      "correct": false,
+      "error": "",
+      "seconds": 6.2,
+      "calls": 2,
+      "tokens": 4020,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "government"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.cdc.gov/sleep/about/index.html"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "id": "G02",
+      "category": "government",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "The CDC says adults aged 18 to 60 need at least 9 hours of sleep.",
+      "reference_url": "https://www.cdc.gov/sleep/about/index.html",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 5.6,
+      "calls": 2,
+      "tokens": 3998,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "government"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.cdc.gov/sleep/about/index.html"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "G03",
+      "category": "government",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "supported",
+      "claim": "According to the WHO, 940 million adults were living with obesity in 2024, 16% of all adults.",
+      "reference_url": "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 13.3,
+      "calls": 2,
+      "tokens": 7644,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "government"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "G04",
+      "category": "government",
+      "setting": "cited",
+      "system": "baseline",
+      "expected": "contradicted",
+      "claim": "According to the WHO, 940 million adults were living with obesity in 2024, 25% of all adults.",
+      "reference_url": "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 10.3,
+      "calls": 2,
+      "tokens": 7054,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "government"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A01",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "The Transformer architecture relies entirely on attention mechanisms and dispenses with recurrence and convolutions.",
+      "reference_url": "https://arxiv.org/pdf/1706.03762",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 21.4,
+      "calls": 8,
+      "tokens": 45038,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "pdf"
+      ],
+      "source_urls": [
+        "https://arxiv.org/pdf/1706.03762"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "A02",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "The original Transformer reached 28.4 BLEU on the WMT 2014 English-to-French translation task.",
+      "reference_url": "https://arxiv.org/pdf/1706.03762",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 18.0,
+      "calls": 10,
+      "tokens": 60512,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "pdf"
+      ],
+      "source_urls": [
+        "https://arxiv.org/pdf/1706.03762"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A03",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "The Transformer set its English-to-French record after training for 3.5 days on eight GPUs.",
+      "reference_url": "https://arxiv.org/pdf/1706.03762",
+      "predicted": "partially_supported",
+      "correct": false,
+      "error": "",
+      "seconds": 83.9,
+      "calls": 10,
+      "tokens": 93027,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "pdf"
+      ],
+      "source_urls": [
+        "https://arxiv.org/pdf/1706.03762"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "partially_supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A04",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "BERT pushed the GLUE benchmark score to 80.5%, a 7.7-point absolute improvement.",
+      "reference_url": "https://arxiv.org/abs/1810.04805",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 19.5,
+      "calls": 7,
+      "tokens": 25530,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/1810.04805"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A05",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "BERT reached a Test F1 of 95.0 on SQuAD v1.1 question answering.",
+      "reference_url": "https://arxiv.org/abs/1810.04805",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 26.2,
+      "calls": 10,
+      "tokens": 36735,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/1810.04805"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A06",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "GPT-3 has 175 billion parameters, ten times more than any previous non-sparse language model.",
+      "reference_url": "https://arxiv.org/abs/2005.14165",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 24.1,
+      "calls": 7,
+      "tokens": 27802,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/2005.14165"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A07",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "GPT-3 has 175 billion parameters, 100 times more than any previous non-sparse language model.",
+      "reference_url": "https://arxiv.org/abs/2005.14165",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 18.1,
+      "calls": 7,
+      "tokens": 25841,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/2005.14165"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A08",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "An ensemble of residual networks achieved 3.57% error on the ImageNet test set and won first place in the ILSVRC 2015 classification task.",
+      "reference_url": "https://arxiv.org/abs/1512.03385",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 22.2,
+      "calls": 7,
+      "tokens": 24510,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/1512.03385"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A09",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "partially_supported",
+      "claim": "The ResNet paper proved that deeper networks always perform better, testing models with up to 152 layers.",
+      "reference_url": "https://arxiv.org/abs/1512.03385",
+      "predicted": "partially_supported",
+      "correct": true,
+      "error": "",
+      "seconds": 83.0,
+      "calls": 10,
+      "tokens": 68271,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://arxiv.org/abs/1512.03385"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "partially_supported",
+        "partially_supported"
+      ]
+    },
+    {
+      "id": "A10",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "A study of 1,099 Covid-19 patients in China found a median patient age of 47 years.",
+      "reference_url": "https://pubmed.ncbi.nlm.nih.gov/32109013/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 13.8,
+      "calls": 7,
+      "tokens": 28413,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "text"
+      ],
+      "source_urls": [
+        "https://pubmed.ncbi.nlm.nih.gov/32109013/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "A11",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "In a study of 1,099 Covid-19 patients in China, 88.7% had a fever on admission.",
+      "reference_url": "https://pubmed.ncbi.nlm.nih.gov/32109013/",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 17.8,
+      "calls": 10,
+      "tokens": 47307,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "text"
+      ],
+      "source_urls": [
+        "https://pubmed.ncbi.nlm.nih.gov/32109013/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "A12",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "partially_supported",
+      "claim": "At CASP14, AlphaFold predicted protein structures with accuracy competitive with experimental structures in every case.",
+      "reference_url": "https://www.nature.com/articles/s41586-021-03819-2",
+      "predicted": "partially_supported",
+      "correct": true,
+      "error": "",
+      "seconds": 38.3,
+      "calls": 10,
+      "tokens": 69777,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.nature.com/articles/s41586-021-03819-2"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "partially_supported"
+      ]
+    },
+    {
+      "id": "A13",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "AlphaFold was validated at CASP14, where it greatly outperformed other methods.",
+      "reference_url": "https://www.nature.com/articles/s41586-021-03819-2",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 34.5,
+      "calls": 10,
+      "tokens": 71645,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.nature.com/articles/s41586-021-03819-2"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "A14",
+      "category": "academic",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "insufficient_evidence",
+      "claim": "A PLOS Medicine study found that moderate coffee drinking lowers the risk of type 2 diabetes.",
+      "reference_url": "https://doi.org/10.1371/journal.pmed.1001942",
+      "predicted": "insufficient_evidence",
+      "correct": true,
+      "error": "",
+      "seconds": 102.8,
+      "calls": 10,
+      "tokens": 103129,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "academic"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://doi.org/10.1371/journal.pmed.1001942"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "insufficient_evidence",
+        "supported"
+      ]
+    },
+    {
+      "id": "C01",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "Apple committed to making its supply chain and products 100 percent carbon neutral by 2030.",
+      "reference_url": "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 11.2,
+      "calls": 7,
+      "tokens": 26040,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "C02",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "Apple committed to making its supply chain and products carbon neutral by 2040.",
+      "reference_url": "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 11.3,
+      "calls": 7,
+      "tokens": 25674,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "C03",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "Apple plans to reduce its emissions by 75 percent by 2030 and use carbon removal for the remaining 25 percent.",
+      "reference_url": "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 25.9,
+      "calls": 7,
+      "tokens": 32530,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.apple.com/newsroom/2020/07/apple-commits-to-be-100-percent-carbon-neutral-for-its-supply-chain-and-products-by-2030/"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C04",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "NVIDIA reported record quarterly revenue of $22.1 billion for the fourth quarter of fiscal 2024, up 265% from a year earlier.",
+      "reference_url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2024",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 17.1,
+      "calls": 7,
+      "tokens": 50788,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2024"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C05",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "NVIDIA's full-year fiscal 2024 revenue was $60.9 billion, up 265% from the previous year.",
+      "reference_url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2024",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 21.8,
+      "calls": 7,
+      "tokens": 52801,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-fourth-quarter-and-fiscal-2024"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": "C06",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "Microsoft announced a multiyear, multibillion dollar investment in OpenAI as the third phase of their partnership.",
+      "reference_url": "https://blogs.microsoft.com/blog/2023/01/23/microsoftandopenaiextendpartnership/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 12.0,
+      "calls": 7,
+      "tokens": 17690,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blogs.microsoft.com/blog/2023/01/23/microsoftandopenaiextendpartnership/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "C07",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "Under its extended partnership with Microsoft, OpenAI uses Azure as its exclusive cloud provider.",
+      "reference_url": "https://blogs.microsoft.com/blog/2023/01/23/microsoftandopenaiextendpartnership/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 13.9,
+      "calls": 7,
+      "tokens": 19816,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blogs.microsoft.com/blog/2023/01/23/microsoftandopenaiextendpartnership/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "C08",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "With a score of 90.0%, Gemini Ultra was the first model to outperform human experts on MMLU.",
+      "reference_url": "https://blog.google/technology/ai/google-gemini-ai/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 65.8,
+      "calls": 10,
+      "tokens": 77888,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blog.google/technology/ai/google-gemini-ai/"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C09",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "Gemini Ultra exceeded state-of-the-art results on all 32 widely used academic benchmarks in LLM research.",
+      "reference_url": "https://blog.google/technology/ai/google-gemini-ai/",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 10.1,
+      "calls": 7,
+      "tokens": 34472,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blog.google/technology/ai/google-gemini-ai/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "C10",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "Google released the first version of Gemini in three sizes: Ultra, Pro and Nano.",
+      "reference_url": "https://blog.google/technology/ai/google-gemini-ai/",
+      "predicted": "partially_supported",
+      "correct": false,
+      "error": "",
+      "seconds": 42.2,
+      "calls": 10,
+      "tokens": 66691,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://blog.google/technology/ai/google-gemini-ai/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "partially_supported"
+      ]
+    },
+    {
+      "id": "C11",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "Meta made Llama 2 available free of charge for research and commercial use, with Microsoft as its preferred partner.",
+      "reference_url": "https://about.fb.com/news/2023/07/llama-2/",
+      "predicted": "partially_supported",
+      "correct": false,
+      "error": "",
+      "seconds": 30.1,
+      "calls": 10,
+      "tokens": 45815,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://about.fb.com/news/2023/07/llama-2/"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "partially_supported"
+      ]
+    },
+    {
+      "id": "C12",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "The Holdfast Collective owns 98% of Patagonia, while the Patagonia Purpose Trust owns 2% and all of the voting stock.",
+      "reference_url": "https://www.patagonia.com/ownership/",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 19.0,
+      "calls": 7,
+      "tokens": 31163,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "web"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.patagonia.com/ownership/"
+      ],
+      "found_reference_domain": true,
+      "claims": 3,
+      "verdicts": [
+        "supported",
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "C13",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "The Patagonia Purpose Trust owns 98% of the company.",
+      "reference_url": "https://www.patagonia.com/ownership/",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 11.3,
+      "calls": 7,
+      "tokens": 26308,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "web"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.patagonia.com/ownership/"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "C14",
+      "category": "company",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "Apple's total net sales for fiscal 2023 were $383.3 billion.",
+      "reference_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/aapl-20230930.htm",
+      "predicted": "insufficient_evidence",
+      "correct": false,
+      "error": "",
+      "seconds": 31.6,
+      "calls": 10,
+      "tokens": 94642,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "company"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/aapl-20230930.htm"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "id": "G01",
+      "category": "government",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "The CDC recommends that adults aged 18 to 60 get 7 or more hours of sleep.",
+      "reference_url": "https://www.cdc.gov/sleep/about/index.html",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 12.2,
+      "calls": 7,
+      "tokens": 19235,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "government"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.cdc.gov/sleep/about/index.html"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "supported"
+      ]
+    },
+    {
+      "id": "G02",
+      "category": "government",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "The CDC says adults aged 18 to 60 need at least 9 hours of sleep.",
+      "reference_url": "https://www.cdc.gov/sleep/about/index.html",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 10.1,
+      "calls": 7,
+      "tokens": 19348,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "government"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.cdc.gov/sleep/about/index.html"
+      ],
+      "found_reference_domain": true,
+      "claims": 1,
+      "verdicts": [
+        "contradicted"
+      ]
+    },
+    {
+      "id": "G03",
+      "category": "government",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "supported",
+      "claim": "According to the WHO, 940 million adults were living with obesity in 2024, 16% of all adults.",
+      "reference_url": "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight",
+      "predicted": "supported",
+      "correct": true,
+      "error": "",
+      "seconds": 45.6,
+      "calls": 10,
+      "tokens": 65427,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "government"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": "G04",
+      "category": "government",
+      "setting": "cited",
+      "system": "pipeline",
+      "expected": "contradicted",
+      "claim": "According to the WHO, 940 million adults were living with obesity in 2024, 25% of all adults.",
+      "reference_url": "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight",
+      "predicted": "contradicted",
+      "correct": true,
+      "error": "",
+      "seconds": 40.3,
+      "calls": 10,
+      "tokens": 64274,
+      "sources_total": 1,
+      "sources_read": 1,
+      "source_kinds": [
+        "government"
+      ],
+      "source_formats": [
+        "html"
+      ],
+      "source_urls": [
+        "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight"
+      ],
+      "found_reference_domain": true,
+      "claims": 2,
+      "verdicts": [
+        "supported",
+        "contradicted"
+      ]
+    }
+  ],
+  "note": "Search setting not yet run: the API account ran out of balance (HTTP 402) during the search runs."
+}

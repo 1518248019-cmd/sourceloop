@@ -9,3 +9,5 @@ __pycache__/
 runs/
 .DS_Store
 *.log
+# Raw evaluation runs contain full source text; only the summary the app shows is committed.
+eval/results/*/

@@ -167,14 +167,14 @@ def test_ndjson_route(monkeypatch,configured):
         rows=[json.loads(line) for line in r.text.splitlines()]
         assert rows[-1]['type']=='result'
         assert any(row.get('stage')=='cross' for row in rows)
-        assert not sl.RUN_LOCK.locked()
+        assert sl.ACTIVE['checks']==0
 def test_failure_releases_lock(monkeypatch,configured):
     async def fail(*a,**k): raise sl.ModelFailure('Invalid key')
     monkeypatch.setattr(sl,'call_model',fail)
     with TestClient(sl.app) as c:
         r=c.post('/api/check',json={'text':TEXT},headers={'X-SourceLoop':'1'})
         assert json.loads(r.text.splitlines()[-1])['type']=='error'
-        assert not sl.RUN_LOCK.locked()
+        assert sl.ACTIVE['checks']==0
 def mock_transport(monkeypatch,handler):
     real=httpx.AsyncClient
     monkeypatch.setattr(sl.httpx,'AsyncClient',lambda **kw:real(transport=httpx.MockTransport(handler),**kw))

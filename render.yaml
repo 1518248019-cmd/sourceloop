@@ -1,0 +1,29 @@
+# One-click deploy on Render (render.com → New → Blueprint → pick this repo).
+# Set API_KEY in the Render dashboard; it is never stored in the repo.
+services:
+  - type: web
+    name: sourceloop
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: API_KEY
+        sync: false
+      - key: API_BASE_URL
+        value: https://api.deepseek.com/v1
+      - key: A_MODEL
+        value: deepseek-flash
+      - key: B_MODEL
+        value: deepseek-flash
+      - key: C_MODEL
+        value: deepseek-flash
+      - key: TRUST_PROXY
+        value: "true"
+      - key: MAX_CONCURRENT_CHECKS
+        value: "3"
+      - key: CHECKS_PER_HOUR_PER_USER
+        value: "10"
+      - key: CHECKS_PER_DAY
+        value: "200"
+      - key: HISTORY_SCOPE
+        value: per_browser

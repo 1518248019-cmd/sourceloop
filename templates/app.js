@@ -15,6 +15,8 @@ const VERDICTS = {
   unresolved:{label:'Unresolved', icon:'?'},
 };
 const VIA = {archive:'Read archived copy', pasted:'Pasted text', search:'Found by search'}; // how a retrieved source's text was obtained
+// Mirrors source_types.py; a label for the reader, it never changes a verdict.
+const KINDS = {academic:'Academic', company:'Company', news:'News', government:'Government', web:'Web'};
 const MIN_PASTE = 50; // CheckInput.source_texts minimum in app.py
 const CRITERIA =[['relevance', 'Relevance'], ['inference', 'Inference'], ['scope', 'Scope'], ['counterevidence', 'Counter-evidence']];
 // Mirrors aggregate_scores() in app.py; used only to explain the server's decision.
@@ -44,6 +46,14 @@ function safeURL(value) {
   try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url.href : '#'; }
   catch { return '#'; }
 }
+function kindBadges(source) {
+  const tags = [];
+  if (source.kind && KINDS[source.kind]) tags.push(`<span class="kind k-${esc(source.kind)}">${KINDS[source.kind]}</span>`);
+  if (source.format === 'pdf') tags.push('<span class="kind">PDF</span>');
+  if (source.read_via_api) tags.push(`<span class="kind" title="${esc(source.read_via_api)}">API</span>`);
+  if (source.cached) tags.push('<span class="kind" title="Reused from a recent check of the same link">Cached</span>');
+  return tags.length ? `<span class="kinds">${tags.join('')}</span>` : '';
+}
 function badge(verdict, extra = '') {
   const key = Object.hasOwn(VERDICTS, verdict) ? verdict : 'unresolved';
   return `<span class="badge v-${key} ${extra}"><i aria-hidden="true">${VERDICTS[key].icon}</i>${esc(verdictLabel(verdict))}</span>`;
@@ -54,7 +64,8 @@ function showView(name) {
   $('composeView').hidden = name !== 'compose';
   $('workView').hidden = name !== 'work';
   $('historyView').hidden = name !== 'history';
-  for (const [view, id] of [['compose','mobileCheck'],['history','mobileHistory'],['work','mobileReport']]) {
+  $('evalView').hidden = name !== 'eval';
+  for (const [view, id] of [['compose','mobileCheck'],['history','mobileHistory'],['eval','mobileEval'],['work','mobileReport']]) {
     if (view === name) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
   }
   scrollTo(0, 0);
@@ -122,7 +133,7 @@ function verdictRow(reviews, claimId) {
 function stagePreview(stage, data) {
   if (!data) return '';
   if (stage === 'extract' && data.claims) return `<ul>${data.claims.map(c => `<li><b>${esc(c.id)}</b> ${esc(c.text)}</li>`).join('')}</ul>`;
-  if (stage === 'sources' && data.sources) return `<ul>${data.sources.map(s => `<li><span class="src">${esc(s.id)}</span> ${s.status === 'retrieved' ? `<span class="st-ok">${VIA[s.via] || 'Read'}</span> ${esc(s.title)}${s.truncated ? ' · truncated' : ''}` : `<span class="st-bad">Unavailable</span> ${esc(s.error)}`}</li>`).join('')}</ul>`;
+  if (stage === 'sources' && data.sources) return `<ul>${data.sources.map(s => `<li><span class="src">${esc(s.id)}</span> ${s.status === 'retrieved' ? `<span class="st-ok">${VIA[s.via] || 'Read'}</span> ${kindBadges(s)} ${esc(s.title)}${s.truncated ? ' · truncated' : ''}` : `<span class="st-bad">Unavailable</span> ${esc(s.error)}`}</li>`).join('')}</ul>`;
   const reviews = data.initial_reviews || data.revisions;
   if ((stage === 'review' || stage === 'cross') && reviews) {
     return `<ul>${(reviews.A?.assessments || []).map(a => `<li><b>${esc(a.claim_id)}</b> ${verdictRow(reviews, a.claim_id)}</li>`).join('')}</ul>`;
@@ -306,8 +317,9 @@ function sourcesHTML() {
     const copy = source.via === 'archive'
       ? `<dt>Copy reviewed</dt><dd>Internet Archive snapshot from ${esc(new Date(source.archived_at).toLocaleDateString())} · <a href="${esc(safeURL(source.final_url))}" target="_blank" rel="noopener noreferrer">open snapshot</a><br><span class="muted">${esc(source.live_error)} It may differ from the current page.</span></dd>`
       : source.via === 'pasted' ? '<dt>Copy reviewed</dt><dd>Text pasted by the user, not fetched from the link</dd>'
+      : source.read_via_api ? `<dt>Copy reviewed</dt><dd>${esc(source.read_via_api)}, because the article page blocks automated readers</dd>`
       : source.final_url && source.final_url !== source.url ? `<dt>Redirected to</dt><dd><a href="${esc(safeURL(source.final_url))}" target="_blank" rel="noopener noreferrer">${esc(source.final_url)}</a></dd>` : '';
-    return `<article class="source" id="src-${esc(source.id)}" tabindex="-1"><div class="source-head"><span class="src">${esc(source.id)}</span><h3>${esc(source.title || 'Unreadable source')}</h3><span class="${ok ? 'st-ok' : 'st-bad'}">${ok ? '✓ ' + (VIA[source.via] || 'Read') : '✕ Unavailable'}</span></div>
+    return `<article class="source" id="src-${esc(source.id)}" tabindex="-1"><div class="source-head"><span class="src">${esc(source.id)}</span><h3>${esc(source.title || 'Unreadable source')}</h3>${kindBadges(source)}<span class="${ok ? 'st-ok' : 'st-bad'}">${ok ? '✓ ' + (VIA[source.via] || 'Read') : '✕ Unavailable'}</span></div>
       <dl class="kv"><dt>Link</dt><dd><a href="${esc(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">${esc(source.url)}</a></dd>
         ${copy}
         <dt>Cited by</dt><dd>${citing.length ? citing.map(id => `<a href="#claim-${esc(id)}">${esc(id)}</a>`).join(', ') : '<span class="muted">No extracted claim</span>'}</dd>
@@ -508,6 +520,9 @@ async function openHistory() {
   } catch (error) { $('historyMsg').textContent = error.message; }
 }
 $('historyBtn').onclick = openHistory;
+$('evalBtn').onclick = openEvaluation;
+$('mobileEval').onclick = openEvaluation;
+$('evalHomeBtn').onclick = goHome;
 $('mobileHistory').onclick = openHistory;
 $('mobileCheck').onclick = goHome;
 $('mobileReport').onclick = () => { if (lastResult && !busy) showView('work'); };
@@ -527,6 +542,97 @@ $('historyList').onclick = async event => {
     $('inputPreview').textContent = result.input; render(result);
   } catch (error) { $('historyMsg').textContent = error.message; }
 };
+/* ---------- Evaluation ---------- */
+const pct = v => v === null || v === undefined ? '—' : Math.round(v * 100) + '%';
+const CAT_ORDER = ['academic', 'company', 'government', 'news', 'web', 'all'];
+function evalRows(summary, setting, system) {
+  return summary.filter(s => s.setting === setting && s.system === system)
+    .sort((a, b) => CAT_ORDER.indexOf(a.category) - CAT_ORDER.indexOf(b.category));
+}
+function evalPick(summary, setting, system, category = 'all') {
+  return summary.find(s => s.setting === setting && s.system === system && s.category === category);
+}
+function diffCell(a, b, higherIsBetter = true) {
+  if (a === null || a === undefined || b === null || b === undefined) return '<td class="num">—</td>';
+  const d = Math.round((a - b) * 100);
+  const cls = d === 0 ? '' : ((d > 0) === higherIsBetter ? 'good' : 'bad');
+  return `<td class="num ${cls}">${d > 0 ? '+' : ''}${d} pts</td>`;
+}
+// The search setting may have been measured cheaply (retrieval only, no model calls) instead of the full pipeline.
+const mainSystem = (summary, setting) => evalRows(summary, setting, 'pipeline').length ? 'pipeline' : 'retrieval';
+function evalTable(summary, setting, columns) {
+  const pipe = evalRows(summary, setting, mainSystem(summary, setting));
+  if (!pipe.length) return '<p class="fineprint">This setting was not run.</p>';
+  return `<div class="tbl-wrap"><table class="calls"><thead><tr><th>Content type</th><th class="num">Cases</th>${columns.map(c => `<th class="num">${c.label}</th>`).join('')}</tr></thead><tbody>
+    ${pipe.map(p => {
+      const base = evalPick(summary, setting, 'baseline', p.category);
+      return `<tr class="${p.category === 'all' ? 'all' : ''}"><td class="cat">${p.category === 'all' ? 'All' : esc(p.category)}</td><td class="num">${p.cases}</td>${columns.map(c => c.cell(p, base)).join('')}</tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+function evalCasesTable(rows) {
+  const by = {};
+  for (const r of rows) (by[r.id] ||= {case:r})[`${r.setting}-${r.system}`] = r;
+  const cell = r => !r ? '<td>—</td>' : r.predicted === 'not_judged' ? `<td>${r.sources_read ? `${plural(r.sources_read, 'source')}${r.found_reference_domain ? ' · <span class="ok-mark">same site</span>' : ''}` : '<span class="no-mark">none found</span>'}</td>` : `<td>${r.predicted === 'error' ? '<span class="no-mark">error</span>' : badge(r.predicted)} <span class="${r.correct ? 'ok-mark' : 'no-mark'}" aria-label="${r.correct ? 'correct' : 'wrong'}">${r.correct ? '✓' : '✕'}</span></td>`;
+  return `<div class="tbl-wrap"><table class="calls eval-cases"><thead><tr><th>ID</th><th>Type</th><th>Claim</th><th>Expected</th><th>Pipeline · link</th><th>Baseline · link</th><th>Pipeline · search</th></tr></thead><tbody>
+    ${Object.values(by).sort((a, b) => a.case.id.localeCompare(b.case.id)).map(x => `<tr><td class="mono">${esc(x.case.id)}</td><td class="cat">${esc(x.case.category)}</td>
+      <td>${esc(x.case.claim)}<br><a href="${esc(safeURL(x.case.reference_url))}" target="_blank" rel="noopener noreferrer" class="fineprint">${esc(x.case.reference_url.replace(/^https?:\/\//, '').slice(0, 60))}</a></td>
+      <td>${badge(x.case.expected)}</td>${cell(x['cited-pipeline'])}${cell(x['cited-baseline'])}${cell(x['search-pipeline'] || x['search-retrieval'])}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+function renderEvaluation(data) {
+  const s = data.summary || [];
+  const cited = evalPick(s, 'cited', 'pipeline'), citedBase = evalPick(s, 'cited', 'baseline');
+  const search = evalPick(s, 'search', mainSystem(s, 'search'));
+  const models = Object.entries(data.models || {}).map(([r, m]) => `${r}: ${m}`).join(' · ');
+  const tile = (value, label, note) => `<div class="stat"><b>${value}</b><span>${label}</span>${note ? `<small>${note}</small>` : ''}</div>`;
+  $('evalBody').innerHTML = `
+    ${data.note ? `<div class="notes" role="note">${esc(data.note)}</div>` : ''}
+    <p class="report-meta"><span>Run ${esc(new Date(data.created_at).toLocaleString())}</span><span>${plural(data.cases, 'labeled case')}</span><span>${plural(data.runs, 'run')}</span><span>${esc(models)}</span></p>
+    <div class="stats">
+      ${tile(pct(cited?.accuracy), 'Verdict accuracy with links', citedBase ? `Single-model baseline ${pct(citedBase.accuracy)}` : '')}
+      ${tile(pct(cited?.source_found_rate), 'Cited sources read', 'HTML, PDF and PubMed')}
+      ${tile(pct(search?.source_found_rate), 'Sources found by search', search ? `Same site as reference: ${pct(search.reference_domain_rate)}` : 'Search setting not run')}
+      ${tile(pct(cited?.false_support_rate), 'False “Supported”', citedBase ? `Baseline ${pct(citedBase.false_support_rate)} · lower is better` : 'Lower is better')}
+    </div>
+    <section class="box"><h2>Can it read and judge cited sources?</h2><p class="eval-q">The claim is submitted with its source link. Compared with one model reviewing alone.</p>
+      ${evalTable(s, 'cited', [
+        {label:'Source read', cell:p => `<td class="num">${pct(p.source_found_rate)}</td>`},
+        {label:'Accuracy', cell:p => `<td class="num">${pct(p.accuracy)}</td>`},
+        {label:'Baseline', cell:(p, b) => `<td class="num">${pct(b?.accuracy)}</td>`},
+        {label:'Δ vs baseline', cell:(p, b) => diffCell(p.accuracy, b?.accuracy)},
+        {label:'False “Supported”', cell:p => `<td class="num">${pct(p.false_support_rate)}</td>`},
+        {label:'Avg time', cell:p => `<td class="num">${p.avg_seconds ?? '—'}s</td>`},
+        {label:'Avg calls', cell:p => `<td class="num">${p.avg_calls ?? '—'}</td>`},
+      ])}</section>
+    <section class="box"><h2>Can it find sources on its own?</h2><p class="eval-q">The same claims without any link, with search turned on. “Same site” means search reached the site we used as the reference; “Same content type” means it found, for example, an academic source for an academic claim.${mainSystem(s, 'search') === 'retrieval' ? ' Measured on retrieval only (no model review), so accuracy is not reported here.' : ''}</p>
+      ${evalTable(s, 'search', [
+        {label:'Found a source', cell:p => `<td class="num">${pct(p.source_found_rate)}</td>`},
+        {label:'Same site', cell:p => `<td class="num">${pct(p.reference_domain_rate)}</td>`},
+        {label:'Same content type', cell:p => `<td class="num">${pct(p.kind_match_rate)}</td>`},
+        {label:'Accuracy', cell:p => `<td class="num">${pct(p.accuracy)}</td>`},
+        {label:'Baseline', cell:(p, b) => `<td class="num">${pct(b?.accuracy)}</td>`},
+        {label:'False “Supported”', cell:p => `<td class="num">${pct(p.false_support_rate)}</td>`},
+        {label:'Avg time', cell:p => `<td class="num">${p.avg_seconds ?? '—'}s</td>`},
+      ])}</section>
+    <section class="box"><h2>Every case</h2><p class="eval-q">Expected verdicts were labeled by reading the source. ✓ means the final verdict matched the label.</p>
+      <details class="more"><summary>Show ${plural(new Set((data.rows || []).map(r => r.id)).size, 'case')}</summary>${evalCasesTable(data.rows || [])}</details></section>
+    <section class="box"><h2>How to read these numbers</h2><ul class="limits">
+      <li>Small test set (${esc(data.cases)} claims) written and labeled by the team, so treat differences of a few points as noise.</li>
+      <li>${data.distinct_models < 3 ? 'All three reviewers used the same model, so this measures the review process, not independent model families.' : 'The reviewers used different models.'}</li>
+      <li>A sentence split into several claims is scored by its weakest part. “Unresolved” counts as wrong.</li>
+      <li>Re-run with <span class="mono">.venv/bin/python eval/run_eval.py</span>; this page shows the latest run.</li></ul></section>`;
+}
+async function openEvaluation() {
+  if (busy) return;
+  showView('eval'); $('evalMsg').textContent = 'Loading evaluation…'; $('evalBody').replaceChildren();
+  try {
+    const data = await readJSON('/api/eval');
+    if (!data.available) { $('evalMsg').textContent = 'No evaluation has been run yet. Run .venv/bin/python eval/run_eval.py on the server.'; return; }
+    $('evalMsg').textContent = '';
+    renderEvaluation(data);
+  } catch (error) { $('evalMsg').textContent = error.message; }
+}
+
 function detailMessage(detail) {
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail)) return 'Input rejected: ' + detail.map(d => d.msg).filter(Boolean).join('; ');
@@ -579,6 +685,7 @@ async function runCheck(sourceTexts = {}) {
     if (!response.ok) {
       let message = `The server rejected the request (HTTP ${response.status}).`;
       try { message = detailMessage((await response.json()).detail) || message; } catch {}
+      if (response.status === 429) message = 'Server busy. ' + message + ' Your text is still in the box.';
       throw new Error(message);
     }
     const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '';
@@ -690,7 +797,8 @@ readJSON('/api/config').then(config => {
   $('statusPanel').innerHTML = `<h2>${config.ready ? 'Live API configured' : 'Live API not configured'}</h2>
     ${config.roles.map(r => `<div class="model-row"><b>Reviewer ${esc(r.role)}</b><span class="mono">${esc(r.model)}</span></div>`).join('')}
     <p>${esc(note)} ${config.save_runs ? 'History saving is on: completed results, including your text, are stored on this computer.' : 'History saving is off: completed results will not be stored.'}</p>
-    <p>Keys stay on the local Python server and never reach this page.</p>`;
+    ${config.limits ? `<p>Capacity: ${config.limits.concurrent_checks} checks at once (${config.active_checks} running now) · ${config.limits.checks_per_hour_per_user} per person per hour · ${config.limits.checks_per_day} per day.</p>` : ''}
+    <p>Keys stay on the server and never reach this page.</p>`;
   if (!config.ready) composeMessage('warn', '<p><b>Live checks are not set up.</b> Add your API key to the <span class="mono">.env</span> file and restart the app. You can explore a demo result meanwhile.</p><button class="btn btn-outline btn-sm" type="button" data-demo>Open demo</button>');
   $('searchEnabled').disabled = !config.search_available;
   if (!config.search_available) $('searchEnabled').closest('label').querySelector('small').textContent = 'Requires a DeepSeek API key on this computer';
